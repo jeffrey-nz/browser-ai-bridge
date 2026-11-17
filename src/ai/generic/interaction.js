@@ -341,8 +341,43 @@ export function makeInteraction(spec) {
     });
   }
 
+  //[[ 2026-11-17, MEASURED: Kimi keeps unsent attachments through New Chat AND a reload, so every image turn
+  //   that failed to send left its picture in the composer. They piled up to Kimi's 50-file cap; the 51st
+  //   upload then failed Kimi's own validation (`.image-thumbnail.error`), the send control never appeared,
+  //   and every image turn ran out its retries ("input did not clear and generation did not start"). A spec's
+  //   `attachClear` {thumb, remove} removes whatever is already there before this turn's upload: the remove
+  //   control is clicked where it is mounted, and a thumbnail is hovered first where it mounts only on hover
+  //   (T-031 found it hover-only in 2026-08; it was mounted without hover on 2026-11-17). ]]
+  async function clearStaleAttachments(page) {
+    const clear = spec.attachClear;
+    if (!clear) return 0;
+    let removed = 0;
+    for (let i = 0; i < 80; i++) {
+      const thumbs = page.locator(clear.thumb);
+      if ((await thumbs.count()) === 0) break;
+      const first = thumbs.first();
+      let btn = first.locator(clear.remove);
+      if ((await btn.count()) === 0) {
+        await first.hover({ timeout: 2000 }).catch(() => {});
+        btn = first.locator(clear.remove);
+      }
+      if ((await btn.count()) === 0) {
+        logger.warn(`[${spec.name}] a stale attachment has no remove control; ${await thumbs.count()} left`);
+        break;
+      }
+      await btn.first().click({ force: true, timeout: 2000 }).catch(() => {});
+      removed++;
+      await page.waitForTimeout(150);
+    }
+    if (removed) logger.info(`[${spec.name}] removed ${removed} stale attachment(s) from the composer`);
+    return removed;
+  }
+
   async function sendPromptWithFile(page, filePath, text, label = "Visual QA") {
     logger.info(`[${spec.name}] Uploading ${filePath}`);
+    await clearStaleAttachments(page).catch((err) =>
+      logger.warn(`[${spec.name}] clearing stale attachments failed: ${err.message}`),
+    );
     let imageAttached = false;
     let imageAttachedCause;
     // T-053: see uploadFile.js's evidenceOut comment — a `true` gets a

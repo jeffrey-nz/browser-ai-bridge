@@ -120,6 +120,12 @@ export const GENERIC_SPECS = {
     //        page at all.) ]]
     attachEvidence: ".image-thumbnail.success",
     requireGrowth: true,
+    // 2026-11-17: leftovers piled up to Kimi's 50-file cap and every upload after failed validation; each turn
+    // now starts with an empty attachment area (clearStaleAttachments, interaction.js).
+    attachClear: {
+      thumb: ".chat-editor-attachment-area .image-thumbnail",
+      remove: ".image-delete-icon",
+    },
     //[[ T-035, MEASURED (2026-08-21): the inherited 6000ms default
     //   (uploadFile.js) was never chosen for kimi — nothing in src/ ever
     //   passed a verifyTimeoutMs override before this. 10 unthrottled, live
