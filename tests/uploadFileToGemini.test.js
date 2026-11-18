@@ -39,6 +39,7 @@ function makeLocator({ visible = true, clickThrows = false } = {}) {
       if (!visible) throw new Error(`mock: not ${state ?? "visible"}`);
     },
     scrollIntoViewIfNeeded: async () => {},
+    all: async () => [loc],
   };
   return loc;
 }
@@ -119,6 +120,38 @@ test("uploadFileToGemini submenu branch: evidenceSelectorUsed survives an EARLY 
     const evidenceOut = {};
     await assert.rejects(() => uploadFileToGemini(page, filePath, evidenceOut));
     assert.equal(evidenceOut.evidenceSelectorUsed, GEMINI_ATTACHMENT_EVIDENCE);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 2026-11-18: Gemini's upload menu renders each item twice, a hidden copy
+// (data-test-id="local-images-files-uploader-button") ahead of the visible
+// one. `.first()` waited on the hidden copy and every upload went out
+// text-only; the visible one must be the item clicked.
+test("uploadFileToGemini clicks the VISIBLE upload item when a hidden copy comes first", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gemini-upload-test-"));
+  const filePath = join(dir, "fixture.png");
+  writeFileSync(filePath, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  const clicked = [];
+  const item = (name, visible) => ({
+    ...makeLocator({ visible }),
+    click: async () => { if (!visible) throw new Error("mock: hidden"); clicked.push(name); },
+    dispatchEvent: async () => { clicked.push(name + " (dispatched)"); },
+  });
+  const hidden = item("hidden copy", false);
+  const shown = item("visible item", true);
+  const page = {
+    ...makeMockPage(),
+    locator: (selector) => {
+      if (/Upload & tools|upload file menu/i.test(selector)) return makeLocator({ visible: true });
+      if (/Upload files/.test(selector)) return { ...makeLocator({ visible: false }), all: async () => [hidden, shown] };
+      return makeLocator({ visible: false });
+    },
+  };
+  try {
+    await assert.rejects(() => uploadFileToGemini(page, filePath, {}), UploadOutcomeError);
+    assert.deepEqual(clicked, ["visible item"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
