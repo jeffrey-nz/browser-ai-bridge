@@ -9,7 +9,14 @@ import {
 } from "#ai/shared/usageLimit.js";
 import { GROK_LOCATORS as L } from "#ai/grok/locators.js";
 
+//[[ GROK RENAMED THE NOTICE AND ITS CLASSES (2026-11-27).
+//   It now reads "Free tier limit reached / Try again later or upgrade for much higher
+//   limits" in a <p> with hashed class names (grok-3r3qe3 ...), so none of the three
+//   selectors below matched and the poll waited out the whole request: bridge:health
+//   reported "still waiting on the tab" for 400 s and genq stalled behind it. Matched by
+//   its words now, whatever element carries them. ]]
 const RATE_LIMIT_SEL =
+  ':text-matches("(free tier|message|usage|daily) limit reached", "i"), ' +
   'div.text-primary:has-text("Message limit reached"), ' +
   'button:has-text("SuperGrok"), ' +
   "div.bg-card:has(svg.lucide-triangle-alert)";
