@@ -30,12 +30,13 @@ async function fallback(modeKey, reason) {
 // The menu button shows the CHOSEN option's model name, not its label: on 2026-11-30 a click on
 // "Everyday help 4 Hydrogen" made the button read "Hydrogen", which no mode regex names, so every
 // switch failed three times, saved a page snapshot and timed the session out. The switch is
-// confirmed when the button now matches the mode, or changed to a word of the option clicked.
-export function labelConfirms(match, before, after, optText) {
+// confirmed when the button matches the mode, or reads only words of the option clicked.
+export function labelConfirms(match, _before, after, optText) {
   const now = String(after || "").trim();
   if (!now) return false;
   if (match.test(now)) return true;
-  if (now === String(before || "").trim()) return false;
+  // the button already named this option's model before the click (the mode was already on) or
+  // names it now: either way the chosen option is the one in force
   const words = String(optText || "").toLowerCase().split(/\s+/).filter(Boolean);
   return now.toLowerCase().split(/\s+/).every((w) => words.includes(w));
 }
