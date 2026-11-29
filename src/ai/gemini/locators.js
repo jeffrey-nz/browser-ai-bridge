@@ -1,3 +1,12 @@
+//[[ 2026-11-29, MEASURED on the :3334 image bridge: Gemini's error toast after a run of
+//   image turns ("Something went wrong (1095)") is a bard-multi-action-snack-bar in a
+//   mat-snack-bar-container, not the bard-simple-snack-bar every check looked for. None
+//   saw it: the send was retried four times into the toast and reported as "input did not
+//   clear and generation did not start" (5 times on 2026-11-29, each ending a 20-minute
+//   back-off for a refusal nobody could read). Every snackbar check uses this list. ]]
+export const GEMINI_SNACKBAR =
+  "bard-simple-snack-bar, .mat-mdc-simple-snack-bar, bard-multi-action-snack-bar";
+
 export const GEMINI_LOCATORS = {
   newChatBtn:
     '.side-nav-action-button, button:has-text("New chat"), a[href*="/app"]',

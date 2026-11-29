@@ -1,3 +1,4 @@
+import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import {
   clearAndType,
   clickOrFallbackToEnter,
@@ -213,7 +214,7 @@ export async function injectGeminiText(page, text) {
 
 export async function clickGeminiSend(page) {
   const snackbar = page
-    .locator("bard-simple-snack-bar, .mat-mdc-simple-snack-bar")
+    .locator(GEMINI_SNACKBAR)
     .last();
 
   await clickOrFallbackToEnter(
@@ -242,7 +243,10 @@ export async function clickGeminiSend(page) {
           txt.includes("(13)") ||
           txt.toLowerCase().includes("something went wrong")
         ) {
-          return new Error("GEMINI_SNACKBAR_ERROR_13");
+          const e = new Error("GEMINI_SNACKBAR_ERROR_13");
+          e.isUiError = true;
+          e.snackText = txt.split("\n")[0].trim();
+          return e;
         }
         return null;
       },

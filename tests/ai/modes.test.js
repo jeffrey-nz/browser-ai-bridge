@@ -26,3 +26,32 @@ test.describe("AI Modes: resolveModeKey", () => {
     assert.equal(resolveModeKey("random-string"), AI_MODES.AUTO);
   });
 });
+
+test.describe("AI Modes: Gemini's mode menu (2026-11-29 labels)", async () => {
+  const { PROVIDER_MODES } = await import("#ai/modes.js");
+  const g = PROVIDER_MODES.gemini;
+  // The option texts as the menu rendered them on 2026-11-29, and the older ones.
+  const AUTO = "Auto Adapts to your needs";
+  const EVERYDAY = "Everyday help 4 Hydrogen";
+  const DEEPER = "Deeper analysis 4 Neon New";
+  const CODE = "Code & complex work 4 Carbon";
+
+  test("AUTO is satisfied by the menu's own Auto, and by a Flash model", () => {
+    assert.ok(g[AI_MODES.AUTO].match.test("Auto"));
+    assert.ok(g[AI_MODES.AUTO].match.test("3.5 Flash"));
+    assert.ok(!g[AI_MODES.AUTO].match.test(DEEPER));
+  });
+
+  test("each mode finds exactly one option in the new menu", () => {
+    const opts = [AUTO, EVERYDAY, DEEPER, CODE];
+    for (const [k, want] of [[AI_MODES.FAST, EVERYDAY], [AI_MODES.THINKING, DEEPER], [AI_MODES.PRO, CODE]]) {
+      assert.deepEqual(opts.filter((o) => g[k].match.test(o)), [want], k);
+    }
+  });
+
+  test("the older labels still match", () => {
+    assert.ok(g[AI_MODES.FAST].match.test("3.5 Flash"));
+    assert.ok(g[AI_MODES.THINKING].match.test("3.5 Thinking"));
+    assert.ok(g[AI_MODES.PRO].match.test("3.1 Pro"));
+  });
+});

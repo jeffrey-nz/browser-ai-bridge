@@ -50,11 +50,19 @@ export const PROVIDER_MODES = {
   // (e.g. bard-mode-option-56fdd199312815e2) and version-numbered labels
   // ("3.5 Flash", "3.5 Thinking", "3.1 Pro"). Both change over time, so each
   // option is matched by a stable keyword regex on its visible text instead.
+  //
+  // 2026-11-29, MEASURED (snapshot of the menu on the :3334 image bridge): the menu
+  // no longer names Flash at all. It reads "Auto / Adapts to your needs",
+  // "Everyday help" (Hydrogen), "Deeper analysis" (Neon) and "Code & complex
+  // work" (Carbon), with a separate Thinking level. Every turn asked for /flash/,
+  // found nothing, retried three times and saved a 2 MB page snapshot to the
+  // drive (1,106 of them in bridge-images.log), then went on in Auto anyway.
+  // The new labels are matched beside the old ones, and AUTO accepts "Auto".
   gemini: {
-    [AI_MODES.FAST]: { label: "Fast", match: /flash/i },
-    [AI_MODES.THINKING]: { label: "Thinking", match: /thinking/i },
-    [AI_MODES.PRO]: { label: "Pro", match: /\bpro\b/i },
-    [AI_MODES.AUTO]: { label: "Fast", match: /flash/i },
+    [AI_MODES.FAST]: { label: "Fast", match: /flash|everyday/i },
+    [AI_MODES.THINKING]: { label: "Thinking", match: /thinking|deeper analysis/i },
+    [AI_MODES.PRO]: { label: "Pro", match: /\bpro\b|complex work/i },
+    [AI_MODES.AUTO]: { label: "Auto", match: /flash|^auto\b/i },
   },
 
   chatgpt: {

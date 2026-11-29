@@ -1,3 +1,4 @@
+import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import crypto from "node:crypto";
 import { logger } from "#utils/logger.js";
 import { eventBus } from "#web/eventBus.js";
@@ -87,12 +88,10 @@ export async function waitForGeminiCompletion(
     if (initialMessageCount > 0) {
       await page
         .waitForFunction(
-          ({ count, errTexts }) => {
+          ({ count, errTexts, snackSel }) => {
             // Bail early if "Something went wrong" snackbar appears — no point
             // waiting 45s for a response that will never come.
-            const snackbar = document.querySelector(
-              "bard-simple-snack-bar, .mat-mdc-simple-snack-bar",
-            );
+            const snackbar = document.querySelector(snackSel);
             if (snackbar && snackbar.offsetParent !== null) {
               const txt = (snackbar.textContent || "").toLowerCase();
               if (errTexts.some((t) => txt.includes(t))) return true;
@@ -106,6 +105,7 @@ export async function waitForGeminiCompletion(
           {
             count: initialMessageCount,
             errTexts: ["something went wrong", "(13)"],
+            snackSel: GEMINI_SNACKBAR,
           },
           { timeout: 45000 },
         )

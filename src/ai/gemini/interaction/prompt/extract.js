@@ -1,8 +1,9 @@
+import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import { cleanAiResponse } from "#ai/shared/markdownCleaner.js";
 
 export async function extractGeminiResponse(page) {
   const snackbar = page
-    .locator("bard-simple-snack-bar, .mat-mdc-simple-snack-bar")
+    .locator(GEMINI_SNACKBAR)
     .last();
   const isSnackbarVisible = await snackbar
     .isVisible({ timeout: 500 })
