@@ -55,3 +55,19 @@ test.describe("AI Modes: Gemini's mode menu (2026-11-29 labels)", async () => {
     assert.ok(g[AI_MODES.PRO].match.test("3.1 Pro"));
   });
 });
+
+test.describe("Gemini: the menu button names the chosen model (2026-11-30)", async () => {
+  const { labelConfirms } = await import("#ai/gemini/interaction/mode.js");
+  const fast = /flash|everyday/i;
+  test("a button now reading the clicked option's model name confirms the switch", () => {
+    assert.ok(labelConfirms(fast, "Auto", "Hydrogen", "Everyday help 4 Hydrogen"));
+  });
+  test("a button matching the mode confirms it", () => {
+    assert.ok(labelConfirms(fast, "Auto", "Everyday help", "Everyday help 4 Hydrogen"));
+  });
+  test("an unchanged, empty or unrelated button does not", () => {
+    assert.equal(labelConfirms(fast, "Auto", "Auto", "Everyday help 4 Hydrogen"), false);
+    assert.equal(labelConfirms(fast, "Auto", "", "Everyday help 4 Hydrogen"), false);
+    assert.equal(labelConfirms(fast, "Auto", "Neon", "Everyday help 4 Hydrogen"), false);
+  });
+});

@@ -27,6 +27,19 @@ async function fallback(modeKey, reason) {
   return null;
 }
 
+// The menu button shows the CHOSEN option's model name, not its label: on 2026-11-30 a click on
+// "Everyday help 4 Hydrogen" made the button read "Hydrogen", which no mode regex names, so every
+// switch failed three times, saved a page snapshot and timed the session out. The switch is
+// confirmed when the button now matches the mode, or changed to a word of the option clicked.
+export function labelConfirms(match, before, after, optText) {
+  const now = String(after || "").trim();
+  if (!now) return false;
+  if (match.test(now)) return true;
+  if (now === String(before || "").trim()) return false;
+  const words = String(optText || "").toLowerCase().split(/\s+/).filter(Boolean);
+  return now.toLowerCase().split(/\s+/).every((w) => words.includes(w));
+}
+
 export async function setGeminiMode(page, rawModeKey = AI_MODES.AUTO) {
   const modeKey = resolveModeKey(rawModeKey);
   await trySetGeminiMode(page, modeKey);
@@ -140,7 +153,7 @@ async function trySetGeminiMode(page, modeKey) {
           const updatedText = (
             await switcher.innerText().catch(() => "")
           ).trim();
-          if (match.test(updatedText)) {
+          if (labelConfirms(match, currentText, updatedText, optText)) {
             verified = true;
             break;
           }
