@@ -370,4 +370,54 @@ export const GENERIC_SPECS = {
     rateLimit: null,
     dismiss: [],
   },
+
+  //[[ MUSE IS PROVISIONAL: ITS CHAT SELECTORS COULD NOT BE READ OFF THE LIVE PAGE.
+  //   Meta's Muse (muse.ai; US 2026-09, Australia 2026-11-17, UK 2026-11-24) is
+  //   a Meta Account product. On 2026-12-05 an account was created for it in the
+  //   bridge's Chrome (muse@gonglogic.com: email, a mailed code, name and date of
+  //   birth, then a second mailed code to log in), and the log-in stopped at
+  //   "Confirm that you're human", a reCAPTCHA checkbox, which is the owner's.
+  //   So nobody has seen the signed-in chat, and every chat selector below is
+  //   the role/ARIA shape other sites use, chosen to fail visibly rather than
+  //   read the wrong thing:
+  //     - the landing page's only text field is an <input> ("Mobile number or
+  //       email address"), which inputBox does not match, and its "Log in"
+  //       button makes /api/auth read the page as a guest's: signed out;
+  //     - responseBlock names only an assistant ROLE, never a class, so a guess
+  //       that misses matches nothing and the turn times out (kimi's T-006
+  //       shape) instead of returning the prompt as the answer (mistral's T-005).
+  //   No caller's default list names it, so it is used only when asked for.
+  //   Once signed in: `npm run audit -- --provider "Meta Muse"`, read composer,
+  //   send, stop and answer off the page, replace these, delete `provisional`,
+  //   and prove it with reader-scripts' `npm run bridge:health --
+  //   --providers=muse`.
+  //   Muse is an agent, not a chatbot: an answer may come after its own tool
+  //   steps, and it takes a second message while the first runs. Its free tier
+  //   is metered ("free for most of what people need, with subscription
+  //   plans"); the meter's wording is not known yet, so the shared
+  //   detectLimitOnPage is the only limit check. ]]
+  muse: {
+    id: "muse",
+    name: "Meta Muse",
+    provisional: true,
+    url: "https://muse.ai/",
+    urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*muse\.ai(\/|$)/i.test(u),
+    maxPromptChars: 100000,
+    locators: {
+      newChatBtn:
+        "a[aria-label*='New chat' i], button[aria-label*='New chat' i], a:has-text('New chat'), button:has-text('New chat')",
+      inputBox:
+        "div[contenteditable='true'][role='textbox'], div[contenteditable='true'][data-lexical-editor], textarea",
+      sendBtn:
+        "button[aria-label*='Send' i], [role='button'][aria-label*='Send' i]",
+      stopBtn:
+        "button[aria-label*='Stop' i], [role='button'][aria-label*='Stop' i]",
+      responseBlock:
+        "[data-message-author-role='assistant'], [data-role='assistant'], [data-testid*='assistant-message' i]",
+      doneSignal: null,
+    },
+    attachBtn: "input[type='file']",
+    rateLimit: null,
+    dismiss: [],
+  },
 };

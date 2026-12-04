@@ -16,8 +16,12 @@ A local REST API server that automates real browser sessions to interact with AI
 | Z.ai (GLM)        | `zai`        | 100,000              |
 | Mistral Le Chat   | `mistral`    | 100,000              |
 | Perplexity        | `perplexity` | 100,000              |
+| Meta Muse         | `muse`       | 100,000              |
 
-The last five share one spec-driven implementation (`src/ai/generic/specs.js`).
+The last six share one spec-driven implementation (`src/ai/generic/specs.js`).
+Muse is **provisional**: its account (a Meta Account) stopped at a reCAPTCHA
+before its chat page could be read, so its chat selectors are unverified and no
+default list names it. See its entry in `specs.js`.
 Set `BROWSER_AI_PROVIDERS=chatgpt,gemini` to start only some of them.
 
 ## How it works

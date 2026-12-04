@@ -57,8 +57,9 @@ include it in both. When a response carries `retryAfter` (seconds), the
 | `zai`        | Z.ai (GLM)        | 100,000              |
 | `mistral`    | Mistral Le Chat   | 100,000              |
 | `perplexity` | Perplexity        | 100,000              |
+| `muse`       | Meta Muse         | 100,000              |
 
-Limits live in `src/config/providers.js` and, for the last five, in each
+Limits live in `src/config/providers.js` and, for the last six, in each
 `GENERIC_SPECS` entry (`src/ai/generic/specs.js`). `BROWSER_AI_PROVIDERS`
 restricts which providers start.
 
@@ -322,7 +323,10 @@ how) and, for DeepSeek, `visionModeVerdict`.
 
 Text turns are reliable on chatgpt, gemini, deepseek, grok, copilot, qwen and
 mistral. Kimi completes about 3 in 4, zai about 3 in 8, and perplexity about 1
-in 10.
+in 10. Muse (muse.ai, a Meta Account) is provisional and unmeasured: it was
+added 2026-12-05 before its signed-in chat page could be read (the log-in stops
+at a reCAPTCHA), so treat every Muse answer as unproven until its selectors
+have been read off the page.
 
 A downscaled image is usually enough, and sending less is worth preferring since
 the image leaves your machine.
