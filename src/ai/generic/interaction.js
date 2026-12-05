@@ -173,8 +173,22 @@ export function makeInteraction(spec) {
   //   Monaco viewport that mounts only the visible rows, so the container's
   //   innerText is genuinely partial for a long answer and no selector can reach
   //   the rest. `detectTruncation` below is what refuses those. ]]
-  async function readAnswer(page) {
-    const texts = await page
+  //[[ A CONTINUING THREAD HAS NO FRESH PAGE (spec.continuingThread, 2026-12-05).
+  //   Every other provider starts each turn in a new chat, so the last answer
+  //   on the page is this turn's. Meta Muse has no new chat: the previous turn's
+  //   answer is still the last bubble when this turn starts, it is non-empty and
+  //   it does not change, so the stability check below accepted it within five
+  //   seconds and bridge:health got the previous reply back as this one's.
+  //   For such a spec the outermost blocks are counted just before the send
+  //   (turnBaseline), and only blocks past that count are this turn's. They are
+  //   joined, because an agent can answer one turn in several bubbles. ]]
+  //   Kept per page: one interaction serves every tab of its provider.
+  const turnBaselines = new WeakMap();
+  const baselineOf = (page) =>
+    turnBaselines.has(page) ? turnBaselines.get(page) : null;
+
+  async function outermostAnswers(page) {
+    return page
       .locator(L.responseBlock)
       .evaluateAll((nodes) =>
         nodes
@@ -183,7 +197,15 @@ export function makeInteraction(spec) {
           )
           .map((n) => n.innerText || ""),
       )
-      .catch(() => []);
+      .catch(() => null);
+  }
+
+  async function readAnswer(page) {
+    const texts = (await outermostAnswers(page)) || [];
+    const base = baselineOf(page);
+    if (base !== null) {
+      return texts.slice(base).join("\n\n");
+    }
     if (texts.length) return texts[texts.length - 1];
     // evaluateAll is unavailable on some fakes and on a page that navigated
     // mid-poll; the original single-element read is a safe fallback.
@@ -321,6 +343,21 @@ export function makeInteraction(spec) {
             throw err;
           }
 
+          //   A continuing thread's turn is not over while the site still shows
+          //   its stop control: an agent can pause between bubbles for longer
+          //   than the stability window.
+          if (baselineOf(page) !== null && L.stopBtn) {
+            const running = await page
+              .locator(L.stopBtn)
+              .first()
+              .isVisible()
+              .catch(() => false);
+            if (running) {
+              stable = 0;
+              return false;
+            }
+          }
+
           const txt = await readAnswer(page);
           const len = stripChrome(txt).trim().length;
 
@@ -341,9 +378,14 @@ export function makeInteraction(spec) {
   }
 
   async function extractResponse(page) {
-    const block = page.locator(L.responseBlock).last();
-    let text = await extractText(page, block).catch(() => "");
-    if (!text || !text.trim()) text = await readAnswer(page);
+    let text = "";
+    if (baselineOf(page) !== null) {
+      text = await readAnswer(page);
+    } else {
+      const block = page.locator(L.responseBlock).last();
+      text = await extractText(page, block).catch(() => "");
+      if (!text || !text.trim()) text = await readAnswer(page);
+    }
     //[[ A site-specific header that is not part of the answer. GLM renders its
     //   collapsed reasoning block as the literal words "Thought Process", so
     //   without this every reply arrives as "Thought Process <answer>" and a
@@ -373,13 +415,32 @@ export function makeInteraction(spec) {
   }
 
   async function sendPromptAndWait(page, text, label = "Prompt") {
-    return runPromptWorkflow(page, text, label, {
-      providerName: spec.name,
-      injectText,
-      clickSend,
-      waitForCompletion,
-      extractResponse,
-    });
+    if (!spec.continuingThread) {
+      return runPromptWorkflow(page, text, label, {
+        providerName: spec.name,
+        injectText,
+        clickSend,
+        waitForCompletion,
+        extractResponse,
+      });
+    }
+    //   Counted at the send, not before injectText: a retry inside the workflow
+    //   re-sends, and must not count the previous attempt's reply as its own.
+    const markThenSend = async (p) => {
+      turnBaselines.set(p, ((await outermostAnswers(p)) || []).length);
+      return clickSend(p);
+    };
+    try {
+      return await runPromptWorkflow(page, text, label, {
+        providerName: spec.name,
+        injectText,
+        clickSend: markThenSend,
+        waitForCompletion,
+        extractResponse,
+      });
+    } finally {
+      turnBaselines.delete(page);
+    }
   }
 
   //[[ 2026-11-17, MEASURED: Kimi keeps unsent attachments through New Chat AND a reload, so every image turn

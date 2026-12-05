@@ -419,6 +419,8 @@ export const GENERIC_SPECS = {
     id: "muse",
     name: "Meta Muse",
     url: "https://muse.ai/",
+    //   One conversation, never a fresh page: see interaction.js, turnBaseline.
+    continuingThread: true,
     urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*muse\.ai(\/|$)/i.test(u),
     maxPromptChars: 100000,
     locators: {
