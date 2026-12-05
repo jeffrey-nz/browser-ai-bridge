@@ -9,6 +9,7 @@ import {
 } from "#ai/shared/blockedPage.js";
 import { cooldownManager } from "../../session/CooldownManager.js";
 import { captchaGate } from "../../session/CaptchaHandoff.js";
+import { detectContextFull, contextFullError } from "#ai/shared/contextFull.js";
 
 const GUEST_PAGE_LOOKS = 15; // a second apart, so a page gets 15s to finish loading
 
@@ -16,6 +17,18 @@ export async function runPromptWorkflow(page, text, label, options) {
   try {
     return await _runPromptWorkflowInner(page, text, label, options);
   } catch (err) {
+    //   A full conversation: also checked here, because the notice can replace
+    //   the composer mid-turn and the send then fails as "input did not clear".
+    const notice = err.needsRotation
+      ? null
+      : await detectContextFull(page);
+    if (err.needsRotation || notice) {
+      const reason = notice
+        ? contextFullError(options.providerName, notice).message
+        : err.message;
+      logger.warn(`[Prompt Workflow] ${reason} — a fresh chat will take the turn.`);
+      return { ok: false, needsRotation: true, contextFull: true, reason };
+    }
     if (err.suspended) {
       // A suspension has a stated end time and is already on the cooldown
       // store; the chain must skip this provider, not wait on it.
@@ -128,6 +141,9 @@ async function _runPromptWorkflowInner(page, text, label, options) {
     throw e;
   }
 
+  const fullBefore = await detectContextFull(page);
+  if (fullBefore) throw contextFullError(providerName, fullBefore);
+
   logger.info(`🚀 Injecting ${label} (${providerName})...`);
   logger.trace(
     { type: "outbound", provider: providerName, label, text },
@@ -150,6 +166,9 @@ async function _runPromptWorkflowInner(page, text, label, options) {
 
   while (!ok) {
     spinner.fail(`${providerName} stalled, timed out, or was blocked.`);
+
+    const fullNow = await detectContextFull(page);
+    if (fullNow) throw contextFullError(providerName, fullNow);
 
     // Before opening the interactive recovery dashboard, attempt an early
     // extraction. Two cases:
