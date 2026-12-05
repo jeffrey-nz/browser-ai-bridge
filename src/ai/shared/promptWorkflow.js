@@ -10,6 +10,7 @@ import {
 import { cooldownManager } from "../../session/CooldownManager.js";
 import { captchaGate } from "../../session/CaptchaHandoff.js";
 import { detectContextFull, contextFullError } from "#ai/shared/contextFull.js";
+import { detectTimedHold, timedHoldError } from "#ai/shared/timedHold.js";
 
 const GUEST_PAGE_LOOKS = 15; // a second apart, so a page gets 15s to finish loading
 
@@ -143,6 +144,8 @@ async function _runPromptWorkflowInner(page, text, label, options) {
 
   const fullBefore = await detectContextFull(page);
   if (fullBefore) throw contextFullError(providerName, fullBefore);
+  const holdBefore = await detectTimedHold(page);
+  if (holdBefore) throw timedHoldError(providerName, holdBefore);
 
   logger.info(`🚀 Injecting ${label} (${providerName})...`);
   logger.trace(
@@ -339,6 +342,10 @@ async function _injectAndSendWithRecovery(
       e.limitNotice = captcha.notice;
       throw e;
     }
+
+    //   A disabled send under "Try again in N minutes": no reload clears it.
+    const hold = await detectTimedHold(page);
+    if (hold) throw timedHoldError(providerName, hold);
 
     const blocked = await diagnoseBlockedPage(page).catch(() => null);
     if (blocked) {
