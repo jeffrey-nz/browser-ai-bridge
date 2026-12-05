@@ -6,6 +6,25 @@ import { renderDebugDump } from "./debugDump.js";
 import { waitForComposerReady } from "./chat/composer.js";
 import { triggerNewChatUI, reloadChatContext } from "./chat/navigation.js";
 import { clearComposerAttachments } from "./chat/clearComposerAttachments.js";
+import { detectCopilotLimit } from "./prompt/limitCheck.js";
+import { describeLimit } from "#ai/shared/usageLimit.js";
+import { cooldownManager } from "../../../../session/CooldownManager.js";
+
+//[[ A USED-UP COPILOT HAS NO COMPOSER, SO IT FAILED HERE, BEFORE ANY ANSWER EXISTED.
+//   2026-12-05: copilot.com replaced the composer with "You've reached your daily limit …
+//   check back at 11:00am", and this reported "Text area stayed disabled" after a reload
+//   and a debug dump — a setup failure, with no cooldown, so the next request opened a
+//   tab and found the same page. Asked first, it is a limit: recorded, and thrown as one. ]]
+async function throwIfLimited(page) {
+  const limit = await detectCopilotLimit(page);
+  if (!limit) return;
+  cooldownManager.trigger("copilot", limit.seconds, limit.notice);
+  const err = new Error(describeLimit("Copilot", limit.seconds, limit.notice));
+  err.rateLimited = true;
+  err.cooldownSeconds = limit.seconds;
+  err.limitNotice = limit.notice;
+  throw err;
+}
 
 export async function startNewChat(page) {
   log(`\n✨ Starting a new chat context...`);
@@ -42,6 +61,7 @@ export async function startNewChat(page) {
     );
     return;
   } catch (_firstErr) {
+    await throwIfLimited(page);
     // Composer not ready yet — try a full page reload as a second chance
     log(
       colors.yellow(
@@ -59,6 +79,7 @@ export async function startNewChat(page) {
       `  ${colors.green("✅")} Clean context established after reload.${is365 ? " (Copilot365)" : ""}`,
     );
   } catch (err) {
+    await throwIfLimited(page);
     await renderDebugDump(
       page,
       err.message,

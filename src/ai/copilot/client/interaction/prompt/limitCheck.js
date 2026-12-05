@@ -26,7 +26,25 @@ import {
 
 //   Not [aria-live="polite"]: a chat UI may stream the answer itself into a polite live
 //   region, and the answer is judged only through the short-answer rule above.
-const BANNERS = '[role="alert"], [role="alertdialog"], [aria-live="assertive"], [class*="toast" i], [class*="banner" i]';
+//   [role="status"] IS where copilot.com puts it (measured live 2026-12-05, account used
+//   up): "You've reached your daily limit. Get more usage now or check back at 11:00am"
+//   in a div[role=status] above a composer that no longer exists.
+const BANNERS = '[role="status"], [role="alert"], [role="alertdialog"], [aria-live="assertive"], [class*="toast" i], [class*="banner" i]';
+
+//[[ "CHECK BACK AT 11:00AM" IS A CLOCK TIME, NOT A SPAN. The shared parser reads spans
+//   ("in 3 hours") and returned null for this, so the hold fell back to 15 minutes against
+//   a limit that lasts until the stated time. The time is the page's, rendered in this
+//   machine's own zone, so the next such time on the local clock is when it lifts. ]]
+export function secondsUntilClockTime(text, now = new Date()) {
+  const m = /\b(?:at|after|until)\s+(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m\b/i.exec(String(text || ""));
+  if (!m) return null;
+  let h = Number(m[1]) % 12;
+  if (m[3].toLowerCase() === "p") h += 12;
+  const t = new Date(now);
+  t.setHours(h, Number(m[2] || 0), 0, 0);
+  if (t <= now) t.setDate(t.getDate() + 1);
+  return Math.ceil((t - now) / 1000);
+}
 const SHORT_ANSWER = 600;
 
 /** Text of the visible alert/status banners on the page (bounded). */
@@ -60,7 +78,7 @@ export async function detectCopilotLimit(page, answerText = "") {
   for (const text of candidates) {
     if (looksLimited(text)) {
       return {
-        seconds: parseLimitCountdown(text) ?? UNKNOWN_LIMIT_SECONDS,
+        seconds: parseLimitCountdown(text) ?? secondsUntilClockTime(text) ?? UNKNOWN_LIMIT_SECONDS,
         notice: limitNotice(text) || text.split("\n")[0].slice(0, 200),
       };
     }
