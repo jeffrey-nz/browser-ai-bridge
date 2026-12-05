@@ -67,6 +67,11 @@ export class SessionPool {
     //   has to be inside it. When the provider is full the warm tab is simply
     //   not worth opening: a caller will wait a few seconds for a real session
     //   instead, which is the trade the cap already makes. ]]
+    //   A provider capped at one tab gets no standby at all. Counting cannot
+    //   keep it to one: a request takes the standby, and this refills before
+    //   the new session is registered, so it sees nothing live and warms a
+    //   second tab (Muse, 2026-12-05 16:40, two tabs on one conversation).
+    if (capFor(providerId) <= 1) return;
     const live = this.countLive(providerId);
     if (live + pool.length >= capFor(providerId)) {
       logger.debug(
