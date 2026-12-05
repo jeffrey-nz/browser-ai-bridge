@@ -93,6 +93,14 @@ async function readSignals(page, widgets) {
         'textarea[name="h-captcha-response"], textarea[name="g-recaptcha-response"], input[name="cf-turnstile-response"]',
       ),
     ];
+    //[[ Cloudflare draws Turnstile inside a CLOSED shadow root, so its iframe is invisible to
+    //   querySelectorAll (measured 2026-12-05 on a live Turnstile: no frame, no widget class,
+    //   only the hidden response field). The field's own box is what is on screen: an empty
+    //   field in a 300×65 container is an unsolved widget, one in a 0×0 box is invisible. ]]
+    for (const t of tokenEls) {
+      if ((t.value || "").length || !t.parentElement || !shown(t.parentElement)) continue;
+      widgets.push(t.name.replace(/-response$/, ""));
+    }
     const dialogText = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')]
       .filter(shown)
       .map((d) => (d.innerText || "").slice(0, 400))

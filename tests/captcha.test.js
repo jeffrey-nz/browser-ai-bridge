@@ -24,6 +24,9 @@ test.describe("classifyCaptcha: what counts as a human check", () => {
     assert.equal(classifyCaptcha({ ...none, frames: ["https://challenges.cloudflare.com/cdn-cgi/x"] }).kind, "Turnstile");
     assert.equal(classifyCaptcha({ ...none, title: "Just a moment..." }).kind, "challenge page");
   });
+  test("a Turnstile seen only by its empty response field's box (closed shadow root)", () => {
+    assert.equal(classifyCaptcha({ ...none, widgets: ["cf-turnstile"], tokenFields: 2 }).kind, "Turnstile");
+  });
   test("Qwen's Aliyun slider widget", () => {
     assert.equal(classifyCaptcha({ ...none, widgets: ["aliyunCaptcha-window-popup"] }).kind, "slider");
   });
