@@ -162,6 +162,9 @@ export const GENERIC_SPECS = {
       "Too many people are chatting",
       "dedicated priority queue",
       "Too many requests",
+      //   2026-12-05: a "Tips / Credits used up. / Got it / Upgrade" modal on send,
+      //   the composer left holding the prompt. Only a credit notice says it.
+      "Credits used up",
     ],
     //[[ 2026-12-05: a signed-in account over its quota is sent to
     //   /membership/pricing?from=reason_quota_exceeded_chat, a page with no
