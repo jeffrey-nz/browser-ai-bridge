@@ -347,9 +347,16 @@ export const GENERIC_SPECS = {
     //   button's label is "Close Chat and Work introduction"; matching on
     //   "introduction" also catches the next "Close … introduction" tour. Not
     //   "Skip": the feedback row under every answer has a Skip button too. ]]
-    dismiss: ["introduction"],
+    //   2026-12-05, signed in: a "New Connectors, powered by MCP" announcement
+    //   (Later / View Connectors) did the same, "composer holds 2 of 57". "Later"
+    //   and "Not now" are announcement-only words; the feedback row has neither.
+    dismiss: ["introduction", "Later", "Not now"],
     //[[ The message group carries the turn timestamp and the feedback row, so a
     //   one-word reply came back as "ready 2:24am Was this helpful? Skip". ]]
+    //[[ 2026-12-05: signed in, Mistral opens each answer with its reasoning line,
+    //   "Thought for 1s", inside the same message group, so PONG came back as
+    //   "Thought for 1s PONG". ]]
+    stripPrefix: /^\s*Thought for (?:a few |\d+\s*)?(?:s|sec(?:ond)?s?|min(?:ute)?s?)\b\s*/i,
     stripSuffix: /\s*\d{1,2}:\d{2}\s*(?:am|pm)\b[\s\S]*$/i,
   },
 
