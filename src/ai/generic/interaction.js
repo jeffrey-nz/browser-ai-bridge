@@ -57,13 +57,21 @@ export function makeInteraction(spec) {
         .catch((e) => logger.warn(`[${spec.name}] navigate: ${e.message}`));
     }
 
-    await input(page)
+    const appeared = await input(page)
       .waitFor({ state: "visible", timeout: 15000 })
-      .catch(() => {
-        logger.warn(
-          `[${spec.name}] composer did not appear — is it signed in?`,
-        );
-      });
+      .then(() => true)
+      .catch(() => false);
+    if (!appeared) {
+      //[[ NO COMPOSER IS OFTEN A QUOTA PAGE, NOT A SIGN-OUT. 2026-12-05, laptop bridge:
+      //   kimi.ai sent a signed-in account straight to
+      //   /membership/pricing?from=reason_quota_exceeded_chat. This only warned "is it
+      //   signed in?" and carried on, so the turn failed five minutes later as "Polling
+      //   timed out" and the next one walked into the same page. Ask the limit check
+      //   first; a hit becomes the same rateLimited hand-off a blocked send gets. ]]
+      const blocked = await checkRateLimitHit(page);
+      if (blocked) throw limitError(blocked, "no composer");
+      logger.warn(`[${spec.name}] composer did not appear — is it signed in?`);
+    }
     await page.waitForTimeout(600);
     log(`  ${colors.green("✔")} Clean context established.`);
   }
@@ -101,20 +109,24 @@ export function makeInteraction(spec) {
       const blocked = await checkRateLimitHit(page);
       if (blocked) {
         await dismissModals(page).catch(() => {});
-        const e = new Error(
-          blocked && blocked.seconds
-            ? describeLimit(spec.name, blocked.seconds, blocked.notice)
-            : `${spec.name} is over capacity (send blocked)`,
-        );
-        e.rateLimited = true;
-        if (blocked && blocked.seconds) {
-          e.cooldownSeconds = blocked.seconds;
-          e.limitNotice = blocked.notice;
-        }
-        throw e;
+        throw limitError(blocked, "send blocked");
       }
       throw err;
     }
+  }
+
+  function limitError(blocked, what) {
+    const e = new Error(
+      blocked && blocked.seconds
+        ? describeLimit(spec.name, blocked.seconds, blocked.notice)
+        : `${spec.name} is over capacity (${what})`,
+    );
+    e.rateLimited = true;
+    if (blocked && blocked.seconds) {
+      e.cooldownSeconds = blocked.seconds;
+      e.limitNotice = blocked.notice;
+    }
+    return e;
   }
 
   //[[ THE LAST *OUTERMOST* MATCH, NOT THE LAST MATCH IN DOCUMENT ORDER.
@@ -199,6 +211,15 @@ export function makeInteraction(spec) {
   //   stays valid as one; an array is checked phrase by phrase and hits on the
   //   first match. See the kimi entry in specs.js for why a list exists. ]]
   async function checkRateLimitHit(page) {
+    //[[ A quota page can say so in its ADDRESS and nowhere in its text: kimi.ai's
+    //   /membership/pricing?from=reason_quota_exceeded_chat is a pricing table. The
+    //   page states no reset time, so the hold is spec.rateLimitUrlSeconds (1 h default). ]]
+    const at = typeof page.url === "function" ? String(page.url() || "") : "";
+    if (spec.rateLimitUrl && spec.rateLimitUrl.test(at)) {
+      const notice = `redirected to ${at.slice(0, 120)}`;
+      logger.warn(`[${spec.name}] quota page: ${notice}`);
+      return { seconds: spec.rateLimitUrlSeconds || 3600, notice };
+    }
     const phrases = spec.rateLimit
       ? Array.isArray(spec.rateLimit)
         ? spec.rateLimit

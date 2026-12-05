@@ -163,6 +163,10 @@ export const GENERIC_SPECS = {
       "dedicated priority queue",
       "Too many requests",
     ],
+    //[[ 2026-12-05: a signed-in account over its quota is sent to
+    //   /membership/pricing?from=reason_quota_exceeded_chat, a page with no
+    //   composer and none of the phrases above. ]]
+    rateLimitUrl: /[?&]from=reason_quota_exceeded/i,
     dismiss: ["Got it", "Close"],
   },
 
@@ -237,14 +241,18 @@ export const GENERIC_SPECS = {
     locators: {
       newChatBtn: "a[href='/'], button:has-text('New Chat')",
       inputBox: "textarea#chat-input",
-      sendBtn: "button.sendMessageButton",
+      //[[ 2026-12-05: the class went; the button is now #send-message-button,
+      //   aria-label "Send Message". The class stays last for a rollback. ]]
+      sendBtn: "#send-message-button, button[aria-label='Send Message' i], button.sendMessageButton",
       stopBtn: "button[class*='stop' i]",
       responseBlock: "[class*='markdown' i], [class*='prose' i]",
       doneSignal: null,
     },
     attachBtn: "input[type='file']",
     rateLimit: null,
-    dismiss: [],
+    //[[ 2026-12-05: a "GLM-5.4 Launches" announcement (role=dialog, two pages,
+    //   an icon button labelled "Close") opens over the composer for the account. ]]
+    dismiss: ["Close"],
     //[[ GLM prefixes its answer with a collapsed reasoning block that renders as
     //   the literal words "Thought Process". Left in, every answer arrives as
     //   "Thought Process <answer>" and anything parsing a one-word reply breaks. ]]
