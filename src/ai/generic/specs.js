@@ -421,6 +421,8 @@ export const GENERIC_SPECS = {
     url: "https://muse.ai/",
     //   One conversation, never a fresh page: see interaction.js, turnBaseline.
     continuingThread: true,
+    //   One tab, no standby: see TabJanitor.js, capFor.
+    maxSessions: 1,
     urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*muse\.ai(\/|$)/i.test(u),
     maxPromptChars: 100000,
     locators: {

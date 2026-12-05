@@ -179,33 +179,53 @@ export function makeInteraction(spec) {
   //   answer is still the last bubble when this turn starts, it is non-empty and
   //   it does not change, so the stability check below accepted it within five
   //   seconds and bridge:health got the previous reply back as this one's.
-  //   For such a spec the outermost blocks are counted just before the send
-  //   (turnBaseline), and only blocks past that count are this turn's. They are
-  //   joined, because an agent can answer one turn in several bubbles. ]]
+  //   For such a spec every answer block on the page is MARKED just before the
+  //   send (data-bridge-before-send), and only unmarked blocks are this turn's.
+  //   They are joined, because an agent can answer one turn in several bubbles.
+  //   Marked, not counted: Muse keeps only its last four bubbles mounted, so
+  //   after a new answer the count was still four, nothing lay "past" the
+  //   baseline, and the first real turn waited out the full poll timeout with
+  //   the answer on screen (2026-12-05, 16:31). ]]
   //   Kept per page: one interaction serves every tab of its provider.
   const turnBaselines = new WeakMap();
   const baselineOf = (page) =>
     turnBaselines.has(page) ? turnBaselines.get(page) : null;
 
-  async function outermostAnswers(page) {
+  const BEFORE_SEND = "data-bridge-before-send";
+
+  async function outermostAnswers(page, { newOnly = false } = {}) {
     return page
       .locator(L.responseBlock)
-      .evaluateAll((nodes) =>
-        nodes
-          .filter(
-            (n) => !nodes.some((other) => other !== n && other.contains(n)),
-          )
-          .map((n) => n.innerText || ""),
+      .evaluateAll(
+        (nodes, opts) =>
+          nodes
+            .filter(
+              (n) => !nodes.some((other) => other !== n && other.contains(n)),
+            )
+            .filter((n) => !(opts && opts.newOnly) || !n.hasAttribute(opts.attr))
+            .map((n) => n.innerText || ""),
+        { attr: BEFORE_SEND, newOnly },
       )
       .catch(() => null);
   }
 
+  async function markAnswersBeforeSend(page) {
+    await page
+      .locator(L.responseBlock)
+      .evaluateAll(
+        (nodes, attr) => nodes.forEach((n) => n.setAttribute(attr, "1")),
+        BEFORE_SEND,
+      )
+      .catch(() => {});
+  }
+
   async function readAnswer(page) {
-    const texts = (await outermostAnswers(page)) || [];
-    const base = baselineOf(page);
-    if (base !== null) {
-      return texts.slice(base).join("\n\n");
+    if (baselineOf(page) !== null) {
+      return ((await outermostAnswers(page, { newOnly: true })) || []).join(
+        "\n\n",
+      );
     }
+    const texts = (await outermostAnswers(page)) || [];
     if (texts.length) return texts[texts.length - 1];
     // evaluateAll is unavailable on some fakes and on a page that navigated
     // mid-poll; the original single-element read is a safe fallback.
@@ -424,10 +444,11 @@ export function makeInteraction(spec) {
         extractResponse,
       });
     }
-    //   Counted at the send, not before injectText: a retry inside the workflow
-    //   re-sends, and must not count the previous attempt's reply as its own.
+    //   Marked at the send, not before injectText: a retry inside the workflow
+    //   re-sends, and must not take the previous attempt's reply as its own.
     const markThenSend = async (p) => {
-      turnBaselines.set(p, ((await outermostAnswers(p)) || []).length);
+      await markAnswersBeforeSend(p);
+      turnBaselines.set(p, true);
       return clickSend(p);
     };
     try {
