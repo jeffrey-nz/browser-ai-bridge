@@ -389,49 +389,44 @@ export const GENERIC_SPECS = {
     dismiss: [],
   },
 
-  //[[ MUSE IS PROVISIONAL: ITS CHAT SELECTORS COULD NOT BE READ OFF THE LIVE PAGE.
-  //   Meta's Muse (muse.ai; US 2026-09, Australia 2026-11-17, UK 2026-11-24) is
-  //   a Meta Account product. On 2026-12-05 an account was created for it in the
-  //   bridge's Chrome (muse@gonglogic.com: email, a mailed code, name and date of
-  //   birth, then a second mailed code to log in), and the log-in stopped at
-  //   "Confirm that you're human", a reCAPTCHA checkbox, which is the owner's.
-  //   So nobody has seen the signed-in chat, and every chat selector below is
-  //   the role/ARIA shape other sites use, chosen to fail visibly rather than
-  //   read the wrong thing:
-  //     - the landing page's only text field is an <input> ("Mobile number or
-  //       email address"), which inputBox does not match, and its "Log in"
-  //       button makes /api/auth read the page as a guest's: signed out;
-  //     - responseBlock names only an assistant ROLE, never a class, so a guess
-  //       that misses matches nothing and the turn times out (kimi's T-006
-  //       shape) instead of returning the prompt as the answer (mistral's T-005).
-  //   No caller's default list names it, so it is used only when asked for.
-  //   Once signed in: `npm run audit -- --provider "Meta Muse"`, read composer,
-  //   send, stop and answer off the page, replace these, delete `provisional`,
-  //   and prove it with reader-scripts' `npm run bridge:health --
-  //   --providers=muse`.
-  //   Muse is an agent, not a chatbot: an answer may come after its own tool
-  //   steps, and it takes a second message while the first runs. Its free tier
-  //   is metered ("free for most of what people need, with subscription
-  //   plans"); the meter's wording is not known yet, so the shared
-  //   detectLimitOnPage is the only limit check. ]]
+  //[[ META MUSE (muse.ai), READ OFF THE SIGNED-IN PAGE ON 2026-12-05.
+  //   Muse is a Meta Account product (US 2026-09, Australia 2026-11-17, UK
+  //   2026-11-24): muse@gonglogic.com, no password. Signing in is a mailed code,
+  //   then "Continue with your Meta Account", and for a new account Meta's
+  //   checkpoints: a reCAPTCHA, a verification selfie, and a credit-card age
+  //   check. All three are the owner's (he did them on 5 Dec), so a sign-out is
+  //   not something the bridge can repair.
+  //   The page (its own class prefix is "hatch"):
+  //     - the composer is a plain <textarea aria-label="Message">;
+  //     - Send appears once there is text; while a turn runs it is replaced by
+  //       data-testid="hatch-composer-stop-button" (aria-label "Stop");
+  //     - each assistant bubble is [data-hatch-assistant-message-body="true"], and
+  //       its innerText is the answer alone (no timestamp or reaction row). An
+  //       ordinary answer is ONE bubble; only the scripted onboarding split a
+  //       turn into several.
+  //   THERE IS NO "NEW CHAT". Muse is one continuing conversation with the
+  //   agent, plus optional "side chats" that pile up in a sidebar. newChatBtn
+  //   matches nothing on purpose, so startNewChat reloads muse.ai, which is the
+  //   main conversation: every prompt must carry its own context. Muse also
+  //   keeps memory across prompts and runs tasks on its own computer; it may ask
+  //   for approval before acting ("Approvals"), which reads as a question rather
+  //   than an answer. Send it self-contained text work, never tasks.
+  //   Meta says interactions with its AIs are used to develop them: do not send
+  //   anything private through it.
+  //   Its free tier is metered; the meter's wording is not known yet, so the
+  //   shared detectLimitOnPage is the only limit check. ]]
   muse: {
     id: "muse",
     name: "Meta Muse",
-    provisional: true,
     url: "https://muse.ai/",
     urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*muse\.ai(\/|$)/i.test(u),
     maxPromptChars: 100000,
     locators: {
-      newChatBtn:
-        "a[aria-label*='New chat' i], button[aria-label*='New chat' i], a:has-text('New chat'), button:has-text('New chat')",
-      inputBox:
-        "div[contenteditable='true'][role='textbox'], div[contenteditable='true'][data-lexical-editor], textarea",
-      sendBtn:
-        "button[aria-label*='Send' i], [role='button'][aria-label*='Send' i]",
-      stopBtn:
-        "button[aria-label*='Stop' i], [role='button'][aria-label*='Stop' i]",
-      responseBlock:
-        "[data-message-author-role='assistant'], [data-role='assistant'], [data-testid*='assistant-message' i]",
+      newChatBtn: "[data-testid='hatch-new-chat-does-not-exist']",
+      inputBox: "textarea[aria-label='Message']",
+      sendBtn: "button[aria-label='Send']",
+      stopBtn: "[data-testid='hatch-composer-stop-button'], button[aria-label='Stop']",
+      responseBlock: "[data-hatch-assistant-message-body='true']",
       doneSignal: null,
     },
     attachBtn: "input[type='file']",
