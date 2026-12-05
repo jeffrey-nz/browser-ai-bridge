@@ -4,6 +4,7 @@ import { sessionLogger } from "./Logger.js";
 import { sessionPool } from "./Pool.js";
 import { LIMITS as TAB_LIMITS } from "./TabJanitor.js";
 import { logger } from "#utils/logger.js";
+import { isInheritedPage } from "../browser/inherited.js";
 import { getSessionState, cleanupSession as cleanupStalls } from "../stalls.js";
 import {
   recordUnexpectedPageClose,
@@ -400,7 +401,9 @@ export class SessionManager {
       currentPool &&
       currentPool.length < poolSize &&
       !pool._warming.has(session.providerId) &&
-      !session.page?.isClosed();
+      !session.page?.isClosed() &&
+      // A tab handed to the owner (a captcha) is not a standby.
+      !(session.page && isInheritedPage(session.page));
 
     if (canRecycle) {
       // Return immediately to pool in its current state. createSession() always

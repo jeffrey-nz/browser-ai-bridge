@@ -9,6 +9,7 @@ import { clearComposerAttachments } from "./chat/clearComposerAttachments.js";
 import { detectCopilotLimit } from "./prompt/limitCheck.js";
 import { describeLimit } from "#ai/shared/usageLimit.js";
 import { cooldownManager } from "../../../../session/CooldownManager.js";
+import { captchaGate } from "../../../../session/CaptchaHandoff.js";
 
 //[[ A USED-UP COPILOT HAS NO COMPOSER, SO IT FAILED HERE, BEFORE ANY ANSWER EXISTED.
 //   2026-12-05: copilot.com replaced the composer with "You've reached your daily limit …
@@ -16,6 +17,15 @@ import { cooldownManager } from "../../../../session/CooldownManager.js";
 //   and a debug dump — a setup failure, with no cooldown, so the next request opened a
 //   tab and found the same page. Asked first, it is a limit: recorded, and thrown as one. ]]
 async function throwIfLimited(page) {
+  const captcha = await captchaGate(page, "copilot", "Copilot").catch(() => null);
+  if (captcha) {
+    const err = new Error(`Copilot: ${captcha.notice}. Held off for ${Math.ceil(captcha.seconds / 60)} min.`);
+    err.rateLimited = true;
+    err.captcha = captcha.captcha;
+    err.cooldownSeconds = captcha.seconds;
+    err.limitNotice = captcha.notice;
+    throw err;
+  }
   const limit = await detectCopilotLimit(page);
   if (!limit) return;
   cooldownManager.trigger("copilot", limit.seconds, limit.notice);

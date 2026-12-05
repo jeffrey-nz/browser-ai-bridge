@@ -8,6 +8,7 @@ import {
   isGuestPage,
 } from "#ai/shared/blockedPage.js";
 import { cooldownManager } from "../../session/CooldownManager.js";
+import { captchaGate } from "../../session/CaptchaHandoff.js";
 
 const GUEST_PAGE_LOOKS = 15; // a second apart, so a page gets 15s to finish loading
 
@@ -304,6 +305,22 @@ async function _injectAndSendWithRecovery(
     //   a sign-in wall, and retrying one costs a full locator timeout plus the
     //   backoff, every turn, for as long as the block lasts. Ask the page which
     //   it is before spending that. ]]
+    const captcha = await captchaGate(
+      page,
+      String(providerName).toLowerCase(),
+      providerName,
+    ).catch(() => null);
+    if (captcha) {
+      const e = new Error(
+        `${providerName}: ${captcha.notice}. Held off for ${Math.ceil(captcha.seconds / 60)} min; a reload cannot clear it.`,
+      );
+      e.rateLimited = true;
+      e.captcha = captcha.captcha;
+      e.cooldownSeconds = captcha.seconds;
+      e.limitNotice = captcha.notice;
+      throw e;
+    }
+
     const blocked = await diagnoseBlockedPage(page).catch(() => null);
     if (blocked) {
       const reason = describeBlock(providerName, blocked);

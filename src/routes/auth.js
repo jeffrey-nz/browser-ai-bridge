@@ -1,6 +1,7 @@
 import express from "express";
 import { getBrowserContext } from "../browser.js";
 import { diagnoseBlockedPage } from "#ai/shared/blockedPage.js";
+import { detectCaptcha } from "#ai/shared/captcha.js";
 import { PROVIDERS_TO_LOGIN } from "../startup/providers.js";
 
 //[[ IS EACH PROVIDER SIGNED IN? Asked of a fresh tab of its own, for each one, because a
@@ -24,6 +25,8 @@ async function stateOf(context, provider) {
     //   dialog was still "visible", and a guest page reported signedIn — while every real turn failed
     //   with "the composer holds 1 of 514 characters" because the dialog's focus trap ate the typing.
     //   An open modal therefore says so, and decides nothing. ]]
+    const captcha = await detectCaptcha(page);
+    if (captcha) return { state: "captcha", url, detail: `${captcha.kind}: ${captcha.detail}` };
     const modal = await page
       .locator('[role="dialog"][aria-modal="true"], [role="alertdialog"], [role="dialog"][data-state="open"]')
       .first();

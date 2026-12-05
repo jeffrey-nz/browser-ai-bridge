@@ -4,9 +4,11 @@ import { sessionPool } from "../session/Pool.js";
 import { getBrowserContext } from "../browser.js";
 import { isInheritedPage } from "../browser/inherited.js";
 import { census, planCleanup, sweep, LIMITS } from "../session/TabJanitor.js";
+import { captchaMode, pendingCaptchas } from "../session/CaptchaHandoff.js";
 
 // GET  /api/tabs          what is open, per provider, and what the janitor would close
 // POST /api/tabs/sweep    tidy now instead of waiting for the next interval
+// GET  /api/tabs/captchas captcha tabs handed to the owner, and how long each has left
 const router = express.Router();
 
 async function gather() {
@@ -72,6 +74,11 @@ router.get("/", async (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+});
+
+// GET /api/tabs/captchas   captcha tabs waiting on the owner (SOLVE_CAPTCHAS=owner)
+router.get("/captchas", (req, res) => {
+  res.json({ success: true, mode: captchaMode(), waiting: pendingCaptchas() });
 });
 
 router.post("/sweep", async (req, res) => {

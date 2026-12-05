@@ -111,6 +111,20 @@ class CooldownManager {
     });
   }
 
+  /** Lift a cooldown early (a captcha the owner solved). */
+  clear(providerId) {
+    if (!this.cooldowns.has(providerId)) return;
+    this.cooldowns.delete(providerId);
+    this.reasons.delete(providerId);
+    logger.info(`[Cooldown] ${providerId} cooldown lifted`);
+    eventBus.emit("sync_event", {
+      type: "provider_cooldown",
+      provider: providerId,
+      active: false,
+      remainingSeconds: 0,
+    });
+  }
+
   check(providerId) {
     // T-097: tri-state, same rule health.js's own LOADED_TREE_DIRTY already
     // follows — `null` for unmeasurable (no writer exists for this provider

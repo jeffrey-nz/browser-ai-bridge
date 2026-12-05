@@ -1,4 +1,5 @@
 import { log } from "#app/ui/log.js";
+import { captchaGate } from "../../session/CaptchaHandoff.js";
 import { colors } from "#app/ui/colors.js";
 import { logger } from "#utils/logger.js";
 import { pollUntil } from "#utils/poller.js";
@@ -115,7 +116,19 @@ export function makeInteraction(spec) {
     }
   }
 
+  function captchaError(hit) {
+    const e = new Error(
+      `${spec.name}: ${hit.notice}. Held off for ${Math.ceil(hit.seconds / 60)} min; a reload cannot clear it.`,
+    );
+    e.rateLimited = true;
+    e.captcha = hit.captcha;
+    e.cooldownSeconds = hit.seconds;
+    e.limitNotice = hit.notice;
+    return e;
+  }
+
   function limitError(blocked, what) {
+    if (blocked && blocked.captcha) return captchaError(blocked);
     const e = new Error(
       blocked && blocked.seconds
         ? describeLimit(spec.name, blocked.seconds, blocked.notice)
@@ -211,6 +224,12 @@ export function makeInteraction(spec) {
   //   stays valid as one; an array is checked phrase by phrase and hits on the
   //   first match. See the kimi entry in specs.js for why a list exists. ]]
   async function checkRateLimitHit(page) {
+    //[[ A human check is not a quota, but it is met in the same three places (no composer,
+    //   a send that will not land, a poll that never settles) and wants the same answer:
+    //   stop asking this provider for now. captchaGate also calls the owner to it when
+    //   SOLVE_CAPTCHAS=owner (src/session/CaptchaHandoff.js). ]]
+    const captcha = await captchaGate(page, spec.id, spec.name).catch(() => null);
+    if (captcha) return captcha;
     //[[ A quota page can say so in its ADDRESS and nowhere in its text: kimi.ai's
     //   /membership/pricing?from=reason_quota_exceeded_chat is a pricing table. The
     //   page states no reset time, so the hold is spec.rateLimitUrlSeconds (1 h default). ]]
@@ -287,6 +306,7 @@ export function makeInteraction(spec) {
           //   is over capacity, so without this the poll would sit watching an
           //   empty composer until it timed out. ]]
           const hit = await checkRateLimitHit(page);
+          if (hit && hit.captcha) throw captchaError(hit);
           if (hit) {
             const err = new Error(
               hit && hit.seconds
