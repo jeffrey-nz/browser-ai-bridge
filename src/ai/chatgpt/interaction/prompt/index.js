@@ -76,7 +76,11 @@ export async function sendPromptAndWait(
     injectText: injectChatGptText,
     clickSend: clickChatGptSend,
     waitForCompletion: async (pg, spinner) =>
-      waitForChatGptCompletion(pg, { ...baseline, sentAt: Date.now() }, sessionId),
+      waitForChatGptCompletion(
+        pg,
+        { ...baseline, sentAt: Date.now() },
+        sessionId,
+      ),
     extractResponse: extractChatGptResponse,
   });
 }

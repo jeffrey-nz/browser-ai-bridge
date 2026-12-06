@@ -26,10 +26,7 @@ export const CHATGPT_DOM = {
     '[data-testid^="conversation-turn-"]',
     "article",
   ],
-  user: [
-    "[data-user-message-bubble]",
-    '[data-message-author-role="user"]',
-  ],
+  user: ["[data-user-message-bubble]", '[data-message-author-role="user"]'],
   assistant: [
     '[data-markdown-text-style="assistant-message"]',
     '[data-message-author-role="assistant"] .markdown',

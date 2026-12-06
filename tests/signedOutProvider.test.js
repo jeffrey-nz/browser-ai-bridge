@@ -132,15 +132,26 @@ function guestPage(names) {
 }
 
 test("a composer beside a Log in button is a guest page, so signed out", async () => {
-  for (const names of [["Log in", "Sign up for free"], ["Sign in"], ["Sign up"]]) {
+  for (const names of [
+    ["Log in", "Sign up for free"],
+    ["Sign in"],
+    ["Sign up"],
+  ]) {
     const page = guestPage(names);
     assert.equal(await isGuestPage(page), true);
-    assert.deepEqual(await diagnoseBlockedPage(page), { kind: "signedOut", guest: true });
+    assert.deepEqual(await diagnoseBlockedPage(page), {
+      kind: "signedOut",
+      guest: true,
+    });
   }
 });
 
 test("a composer with controls that merely mention signing in is signed in", async () => {
-  const page = guestPage(["Sign in to another account", "How to log in", "New chat"]);
+  const page = guestPage([
+    "Sign in to another account",
+    "How to log in",
+    "New chat",
+  ]);
   assert.equal(await isGuestPage(page), false);
   assert.equal(await diagnoseBlockedPage(page), null);
 });
@@ -149,8 +160,12 @@ test("a guest page is refused before the prompt is sent", async () => {
   let sent = false;
   const r = await runPromptWorkflow(guestPage(["Log in"]), "hello", "Prompt", {
     providerName: "ChatGPT",
-    injectText: async () => { sent = true; },
-    clickSend: async () => { sent = true; },
+    injectText: async () => {
+      sent = true;
+    },
+    clickSend: async () => {
+      sent = true;
+    },
     waitForCompletion: async () => {},
     extractResponse: async () => "",
   });
@@ -165,11 +180,16 @@ test("a tab left over from before a sign-in recovers on one reload", async () =>
   const names = ["Log in"];
   const page = guestPage(names);
   let reloads = 0;
-  page.reload = async () => { reloads++; names.length = 0; };
+  page.reload = async () => {
+    reloads++;
+    names.length = 0;
+  };
   let sent = false;
   await runPromptWorkflow(page, "hello", "Prompt", {
     providerName: "Qwen",
-    injectText: async () => { sent = true; },
+    injectText: async () => {
+      sent = true;
+    },
     clickSend: async () => {},
     waitForCompletion: async () => {},
     extractResponse: async () => "PONG",
@@ -184,12 +204,18 @@ test("guest controls that go away while the page loads are not a verdict", async
   const names = ["Log in"];
   const page = guestPage(names);
   let reloads = 0;
-  page.reload = async () => { reloads++; };
-  page.waitForTimeout = async () => { names.length = 0; };
+  page.reload = async () => {
+    reloads++;
+  };
+  page.waitForTimeout = async () => {
+    names.length = 0;
+  };
   let sent = false;
   await runPromptWorkflow(page, "hello", "Prompt", {
     providerName: "Qwen",
-    injectText: async () => { sent = true; },
+    injectText: async () => {
+      sent = true;
+    },
     clickSend: async () => {},
     waitForCompletion: async () => {},
     extractResponse: async () => "PONG",

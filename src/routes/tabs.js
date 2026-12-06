@@ -52,7 +52,14 @@ async function gather() {
     for (const e of list)
       poolEntries.push({ providerId, id: e.id, pooledAt: e.pooledAt || null });
   }
-  return { sessions, pages, ownedPageKeys, poolCounts, poolEntries, inheritedTabs };
+  return {
+    sessions,
+    pages,
+    ownedPageKeys,
+    poolCounts,
+    poolEntries,
+    inheritedTabs,
+  };
 }
 
 router.get("/", async (req, res) => {

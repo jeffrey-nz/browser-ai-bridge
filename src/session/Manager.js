@@ -184,8 +184,7 @@ export class SessionManager {
     //   and the loop reaps idle sessions as they age out so the wait can end. ]]
     const sessionsFor = () =>
       this.registry.list().filter((s) => s.providerId === providerId);
-    const atCapacity = () =>
-      sessionsFor().length >= capFor(providerId);
+    const atCapacity = () => sessionsFor().length >= capFor(providerId);
     //[[ An unlocked session past the grace window is capacity waiting to be
     //   reclaimed, so free it rather than waiting on it. Re-run inside the loop:
     //   a session that is merely BETWEEN turns becomes reclaimable as it ages. ]]

@@ -13,7 +13,12 @@ export function survivableRejection(err) {
   if (/Page\.handleJavaScriptDialog.*No dialog is showing/.test(msg)) {
     return "Another CDP client dismissed a dialog first; carrying on";
   }
-  if (/^targetInfo: \{[\s\S]*"type": "service_worker"[\s\S]*\}$/.test(msg.trim()) && !/"browserContextId"/.test(msg)) {
+  if (
+    /^targetInfo: \{[\s\S]*"type": "service_worker"[\s\S]*\}$/.test(
+      msg.trim(),
+    ) &&
+    !/"browserContextId"/.test(msg)
+  ) {
     return "A service worker another CDP client attached to has no browser context; ignoring it";
   }
   return null;

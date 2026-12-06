@@ -20,14 +20,14 @@ export async function runPromptWorkflow(page, text, label, options) {
   } catch (err) {
     //   A full conversation: also checked here, because the notice can replace
     //   the composer mid-turn and the send then fails as "input did not clear".
-    const notice = err.needsRotation
-      ? null
-      : await detectContextFull(page);
+    const notice = err.needsRotation ? null : await detectContextFull(page);
     if (err.needsRotation || notice) {
       const reason = notice
         ? contextFullError(options.providerName, notice).message
         : err.message;
-      logger.warn(`[Prompt Workflow] ${reason} — a fresh chat will take the turn.`);
+      logger.warn(
+        `[Prompt Workflow] ${reason} — a fresh chat will take the turn.`,
+      );
       return { ok: false, needsRotation: true, contextFull: true, reason };
     }
     if (err.suspended) {

@@ -243,15 +243,22 @@ test("kimi's quota REDIRECT is a limit: /membership/pricing?from=reason_quota_ex
   const { checkRateLimitHit } = makeInteraction(GENERIC_SPECS.kimi);
   const page = {
     ...fakePage("nothing on this page matches"),
-    url: () => "https://www.kimi.ai/membership/pricing?from=reason_quota_exceeded_chat",
+    url: () =>
+      "https://www.kimi.ai/membership/pricing?from=reason_quota_exceeded_chat",
   };
   const hit = await checkRateLimitHit(page);
-  assert.ok(hit && hit.seconds > 0, "a quota redirect must come back with a hold, not false");
+  assert.ok(
+    hit && hit.seconds > 0,
+    "a quota redirect must come back with a hold, not false",
+  );
   assert.match(hit.notice, /reason_quota_exceeded/);
 });
 
 test("an ordinary kimi chat address is not a quota page", async () => {
   const { checkRateLimitHit } = makeInteraction(GENERIC_SPECS.kimi);
-  const page = { ...fakePage("nothing on this page matches"), url: () => "https://www.kimi.ai/chat/abc123" };
+  const page = {
+    ...fakePage("nothing on this page matches"),
+    url: () => "https://www.kimi.ai/chat/abc123",
+  };
   assert.equal(await checkRateLimitHit(page), false);
 });

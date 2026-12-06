@@ -37,8 +37,14 @@ export function labelConfirms(match, _before, after, optText) {
   if (match.test(now)) return true;
   // the button already named this option's model before the click (the mode was already on) or
   // names it now: either way the chosen option is the one in force
-  const words = String(optText || "").toLowerCase().split(/\s+/).filter(Boolean);
-  return now.toLowerCase().split(/\s+/).every((w) => words.includes(w));
+  const words = String(optText || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  return now
+    .toLowerCase()
+    .split(/\s+/)
+    .every((w) => words.includes(w));
 }
 
 export async function setGeminiMode(page, rawModeKey = AI_MODES.AUTO) {

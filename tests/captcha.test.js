@@ -7,36 +7,79 @@ delete process.env.CAPTCHA_NOTIFY_URL;
 delete process.env.CAPTCHA_NOTIFY_CMD;
 
 const { classifyCaptcha } = await import("../src/ai/shared/captcha.js");
-const { captchaGate, captchaMode, pendingCaptchas, _lookNow, _resetCaptchaHandoffs } = await import(
-  "../src/session/CaptchaHandoff.js"
-);
+const {
+  captchaGate,
+  captchaMode,
+  pendingCaptchas,
+  _lookNow,
+  _resetCaptchaHandoffs,
+} = await import("../src/session/CaptchaHandoff.js");
 const { cooldownManager } = await import("../src/session/CooldownManager.js");
 const { isInheritedPage } = await import("../src/browser/inherited.js");
 
-const none = { frames: [], widgets: [], tokenFields: 0, tokens: 0, title: "Chat", dialogText: "", bodyText: "" };
+const none = {
+  frames: [],
+  widgets: [],
+  tokenFields: 0,
+  tokens: 0,
+  title: "Chat",
+  dialogText: "",
+  bodyText: "",
+};
 
 test.describe("classifyCaptcha: what counts as a human check", () => {
   test("an hCaptcha frame on screen", () => {
-    const r = classifyCaptcha({ ...none, frames: ["https://newassets.hcaptcha.com/captcha/v1/abc hCaptcha"] });
+    const r = classifyCaptcha({
+      ...none,
+      frames: ["https://newassets.hcaptcha.com/captcha/v1/abc hCaptcha"],
+    });
     assert.equal(r.kind, "hCaptcha");
   });
   test("a Cloudflare challenge frame and a 'Just a moment' title", () => {
-    assert.equal(classifyCaptcha({ ...none, frames: ["https://challenges.cloudflare.com/cdn-cgi/x"] }).kind, "Turnstile");
-    assert.equal(classifyCaptcha({ ...none, title: "Just a moment..." }).kind, "challenge page");
+    assert.equal(
+      classifyCaptcha({
+        ...none,
+        frames: ["https://challenges.cloudflare.com/cdn-cgi/x"],
+      }).kind,
+      "Turnstile",
+    );
+    assert.equal(
+      classifyCaptcha({ ...none, title: "Just a moment..." }).kind,
+      "challenge page",
+    );
   });
   test("a Turnstile seen only by its empty response field's box (closed shadow root)", () => {
-    assert.equal(classifyCaptcha({ ...none, widgets: ["cf-turnstile"], tokenFields: 2 }).kind, "Turnstile");
+    assert.equal(
+      classifyCaptcha({ ...none, widgets: ["cf-turnstile"], tokenFields: 2 })
+        .kind,
+      "Turnstile",
+    );
   });
   test("Qwen's Aliyun slider widget", () => {
-    assert.equal(classifyCaptcha({ ...none, widgets: ["aliyunCaptcha-window-popup"] }).kind, "slider");
+    assert.equal(
+      classifyCaptcha({ ...none, widgets: ["aliyunCaptcha-window-popup"] })
+        .kind,
+      "slider",
+    );
   });
   test("a widget whose response field holds a token has been passed", () => {
-    const passed = { ...none, frames: ["https://newassets.hcaptcha.com/x"], tokenFields: 1, tokens: 1 };
+    const passed = {
+      ...none,
+      frames: ["https://newassets.hcaptcha.com/x"],
+      tokenFields: 1,
+      tokens: 1,
+    };
     assert.equal(classifyCaptcha(passed), null);
   });
   test("wording in a dialog or a composer-less body", () => {
-    assert.equal(classifyCaptcha({ ...none, dialogText: "Verify you are human" }).kind, "challenge page");
-    assert.equal(classifyCaptcha({ ...none, bodyText: "Please slide to verify" }).kind, "challenge page");
+    assert.equal(
+      classifyCaptcha({ ...none, dialogText: "Verify you are human" }).kind,
+      "challenge page",
+    );
+    assert.equal(
+      classifyCaptcha({ ...none, bodyText: "Please slide to verify" }).kind,
+      "challenge page",
+    );
   });
   test("an ordinary chat page is not one", () => {
     assert.equal(classifyCaptcha(none), null);
@@ -63,7 +106,10 @@ function fakePage(signals) {
   };
   return page;
 }
-const captchaSignals = { ...none, frames: ["https://newassets.hcaptcha.com/x"] };
+const captchaSignals = {
+  ...none,
+  frames: ["https://newassets.hcaptcha.com/x"],
+};
 
 test.describe("captchaGate", () => {
   test.afterEach(() => {
@@ -101,7 +147,11 @@ test.describe("captchaGate", () => {
 
     page.signals = none;
     await _lookNow();
-    assert.equal(cooldownManager.check("zai").active, true, "one clear look is not enough");
+    assert.equal(
+      cooldownManager.check("zai").active,
+      true,
+      "one clear look is not enough",
+    );
     await _lookNow();
     assert.equal(cooldownManager.check("zai").active, false);
     assert.equal(isInheritedPage(page), false, "the bridge has its tab back");
