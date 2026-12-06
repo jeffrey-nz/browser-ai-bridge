@@ -9,7 +9,7 @@ const COPILOT_HOSTS = new Set(["copilot.microsoft.com", "copilot.com", "www.copi
 
 export function isCopilotUrl(url) {
   const u = (url || "").toLowerCase();
-  let host = "";
+  let host;
   try {
     host = new URL(u).hostname;
   } catch {
