@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A composer that is present but covered by a dialog (a terms-of-service
+  prompt, a signed-out wall) now fails with a reason that names the dialog and
+  says when the page is signed out, for every provider. It used to fail as "the
+  composer holds 1 of N characters", which read like a typing bug. The check
+  (`composerCover.js`) needs both the element at the composer's centre to be
+  something else and a visible modal that does not contain the composer, so a
+  placeholder layer or a composer inside a dialog is never reported.
+
 - `npm test` runs on Windows. The script was `NODE_ENV=test node --test`, POSIX
   syntax that cmd.exe refuses ("'NODE_ENV' is not recognized"), so the suite
   never ran there. It is now `scripts/run-tests.mjs`, which sets `NODE_ENV=test`
