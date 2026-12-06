@@ -398,7 +398,7 @@ export function makeInteraction(spec) {
   }
 
   async function extractResponse(page) {
-    let text = "";
+    let text;
     if (baselineOf(page) !== null) {
       text = await readAnswer(page);
     } else {
