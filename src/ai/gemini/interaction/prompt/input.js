@@ -1,3 +1,4 @@
+import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import {
   clearAndType,
   clickOrFallbackToEnter,
@@ -106,16 +107,33 @@ export async function uploadFileToGemini(page, filePath, evidenceOut = null) {
     await menuBtn.click({ force: true });
     // The menu item is "Files" in current builds; older builds used
     // "Upload from computer".
-    const uploadItem = page
-      .locator(
+    // 2026-11-18: the menu now renders each item twice, a visible one and a
+    // hidden 16px-wide copy (data-test-id="local-images-files-uploader-button")
+    // that `.first()` landed on, so every upload timed out on a hidden item and
+    // went out text-only. Take the first VISIBLE match instead.
+    const uploadItems = page.locator(
+      '[role="menuitem"]:has-text("Upload files"), ' +
         'button:has-text("Upload from computer"), ' +
-          '[role="menuitem"]:has-text("Upload from computer"), ' +
-          '[role="menuitem"]:has-text("computer"), ' +
-          'button:text-is("Files"), [role="menuitem"]:text-is("Files"), ' +
-          'button:has-text("Files")',
-      )
-      .first();
-    await uploadItem.waitFor({ state: "visible", timeout: 5000 });
+        '[role="menuitem"]:has-text("Upload from computer"), ' +
+        '[role="menuitem"]:has-text("computer"), ' +
+        'button:text-is("Files"), [role="menuitem"]:text-is("Files"), ' +
+        'button:has-text("Files")',
+    );
+    let uploadItem = null;
+    for (let waited = 0; waited <= 5000 && !uploadItem; waited += 250) {
+      for (const cand of await uploadItems.all()) {
+        if (await cand.isVisible().catch(() => false)) {
+          uploadItem = cand;
+          break;
+        }
+      }
+      if (!uploadItem) await page.waitForTimeout(250);
+    }
+    if (!uploadItem)
+      throw new UploadOutcomeError(
+        "Gemini's upload menu opened but no visible upload item was found",
+        UPLOAD_CAUSES.NOT_OFFERED,
+      );
     // The menu panel animates in and can briefly sit partly off-screen, so
     // scroll the item into view before clicking.
     await uploadItem.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
@@ -196,7 +214,7 @@ export async function injectGeminiText(page, text) {
 
 export async function clickGeminiSend(page) {
   const snackbar = page
-    .locator("bard-simple-snack-bar, .mat-mdc-simple-snack-bar")
+    .locator(GEMINI_SNACKBAR)
     .last();
 
   await clickOrFallbackToEnter(
@@ -225,7 +243,10 @@ export async function clickGeminiSend(page) {
           txt.includes("(13)") ||
           txt.toLowerCase().includes("something went wrong")
         ) {
-          return new Error("GEMINI_SNACKBAR_ERROR_13");
+          const e = new Error("GEMINI_SNACKBAR_ERROR_13");
+          e.isUiError = true;
+          e.snackText = txt.split("\n")[0].trim();
+          return e;
         }
         return null;
       },

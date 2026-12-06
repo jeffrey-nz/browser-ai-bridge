@@ -2,8 +2,9 @@ import { SessionRegistry } from "./Registry.js";
 import { createNewSession } from "./Creator.js";
 import { sessionLogger } from "./Logger.js";
 import { sessionPool } from "./Pool.js";
-import { LIMITS as TAB_LIMITS } from "./TabJanitor.js";
+import { LIMITS as TAB_LIMITS, capFor } from "./TabJanitor.js";
 import { logger } from "#utils/logger.js";
+import { isInheritedPage } from "../browser/inherited.js";
 import { getSessionState, cleanupSession as cleanupStalls } from "../stalls.js";
 import {
   recordUnexpectedPageClose,
@@ -184,7 +185,7 @@ export class SessionManager {
     const sessionsFor = () =>
       this.registry.list().filter((s) => s.providerId === providerId);
     const atCapacity = () =>
-      sessionsFor().length >= TAB_LIMITS.maxSessionsPerProvider;
+      sessionsFor().length >= capFor(providerId);
     //[[ An unlocked session past the grace window is capacity waiting to be
     //   reclaimed, so free it rather than waiting on it. Re-run inside the loop:
     //   a session that is merely BETWEEN turns becomes reclaimable as it ages. ]]
@@ -202,14 +203,14 @@ export class SessionManager {
     if (atCapacity()) {
       const waitedFrom = Date.now();
       logger.warn(
-        `[SessionManager] ${providerId} is at its cap of ${TAB_LIMITS.maxSessionsPerProvider} sessions — waiting for one instead of opening another tab.`,
+        `[SessionManager] ${providerId} is at its cap of ${capFor(providerId)} sessions — waiting for one instead of opening another tab.`,
       );
       while (atCapacity() && Date.now() - waitedFrom < CAPACITY_WAIT_MS) {
         if (!(await reapIdle())) await new Promise((r) => setTimeout(r, 500));
       }
       if (atCapacity()) {
         const err = new Error(
-          `${providerId} is at its session cap (${TAB_LIMITS.maxSessionsPerProvider}) and none became free within ${Math.round(CAPACITY_WAIT_MS / 1000)}s`,
+          `${providerId} is at its session cap (${capFor(providerId)}) and none became free within ${Math.round(CAPACITY_WAIT_MS / 1000)}s`,
         );
         err.status = 503;
         throw err;
@@ -400,7 +401,9 @@ export class SessionManager {
       currentPool &&
       currentPool.length < poolSize &&
       !pool._warming.has(session.providerId) &&
-      !session.page?.isClosed();
+      !session.page?.isClosed() &&
+      // A tab handed to the owner (a captcha) is not a standby.
+      !(session.page && isInheritedPage(session.page));
 
     if (canRecycle) {
       // Return immediately to pool in its current state. createSession() always

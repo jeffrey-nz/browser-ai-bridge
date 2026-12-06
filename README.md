@@ -16,8 +16,12 @@ A local REST API server that automates real browser sessions to interact with AI
 | Z.ai (GLM)        | `zai`        | 100,000              |
 | Mistral Le Chat   | `mistral`    | 100,000              |
 | Perplexity        | `perplexity` | 100,000              |
+| Meta Muse         | `muse`       | 100,000              |
 
-The last five share one spec-driven implementation (`src/ai/generic/specs.js`).
+The last six share one spec-driven implementation (`src/ai/generic/specs.js`).
+Muse is **provisional**: its account (a Meta Account) stopped at a reCAPTCHA
+before its chat page could be read, so its chat selectors are unverified and no
+default list names it. See its entry in `specs.js`.
 Set `BROWSER_AI_PROVIDERS=chatgpt,gemini` to start only some of them.
 
 ## How it works
@@ -76,6 +80,27 @@ LOG_LEVEL=info
 (fall through to another provider when one is rate-limited — see
 [API.md](API.md#provider-tiers--falling-through-a-rate-limit)) and the tab and
 session tunables, which are commented out at their defaults.
+
+### Captchas (`SOLVE_CAPTCHAS`)
+
+A provider sometimes puts a human check in front of its chat: hCaptcha, Cloudflare
+Turnstile, reCAPTCHA, an Arkose puzzle, a slider. The bridge never solves one itself.
+It detects the check, holds that provider off so callers fall through to the next one,
+and, with `SOLVE_CAPTCHAS=owner`, calls you to it:
+
+- the captcha's tab comes to the front and is handed to you, so the tab janitor and
+  session clean-up leave it open;
+- you get a macOS notification. For a phone, set `CAPTCHA_NOTIFY_URL` (an ntfy-style
+  POST of the message), or set `CAPTCHA_NOTIFY_CMD` to any shell command. The details
+  reach it as `CAPTCHA_EVENT`, `CAPTCHA_PROVIDER`, `CAPTCHA_KIND`, `CAPTCHA_URL` and
+  `CAPTCHA_MESSAGE` env vars;
+- once the check is gone, the provider is back in rotation straight away. If nobody
+  solves it within `CAPTCHA_WAIT_MINUTES` (20), it is held off for
+  `CAPTCHA_GIVEUP_MINUTES` (60).
+
+`GET /api/tabs/captchas` lists what is waiting. `GET /api/auth` reports a provider
+showing a captcha as `state: "captcha"`. Without `SOLVE_CAPTCHAS`, a captcha holds its
+provider off for `CAPTCHA_OFF_COOLDOWN_MINUTES` (15) and is only logged.
 
 ### Skipping login verification
 

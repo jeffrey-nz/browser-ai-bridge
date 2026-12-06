@@ -2,7 +2,7 @@ import process from "node:process";
 import { logger } from "#utils/logger.js";
 import { createNewSession } from "./Creator.js";
 import { PROVIDER_CONFIG } from "../config/providers.js";
-import { LIMITS as TAB_LIMITS } from "./TabJanitor.js";
+import { capFor } from "./TabJanitor.js";
 
 const POOL_SIZE = Number(process.env.POOL_SIZE ?? 1);
 // How long to suppress replenishment after a warmup failure (e.g. stalled/throttled).
@@ -67,10 +67,15 @@ export class SessionPool {
     //   has to be inside it. When the provider is full the warm tab is simply
     //   not worth opening: a caller will wait a few seconds for a real session
     //   instead, which is the trade the cap already makes. ]]
+    //   A provider capped at one tab gets no standby at all. Counting cannot
+    //   keep it to one: a request takes the standby, and this refills before
+    //   the new session is registered, so it sees nothing live and warms a
+    //   second tab (Muse, 2026-12-05 16:40, two tabs on one conversation).
+    if (capFor(providerId) <= 1) return;
     const live = this.countLive(providerId);
-    if (live + pool.length >= TAB_LIMITS.maxSessionsPerProvider) {
+    if (live + pool.length >= capFor(providerId)) {
       logger.debug(
-        `[Pool] Not warming ${providerId}: ${live} live + ${pool.length} standby already meets the cap of ${TAB_LIMITS.maxSessionsPerProvider}.`,
+        `[Pool] Not warming ${providerId}: ${live} live + ${pool.length} standby already meets the cap of ${capFor(providerId)}.`,
       );
       return;
     }

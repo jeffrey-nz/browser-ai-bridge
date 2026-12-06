@@ -1,10 +1,11 @@
+import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 export function getPollLocators(page) {
   return {
     stopBtn: page
       .locator('button[aria-label*="Stop"], [data-testid="stop-button"]')
       .last(),
     snackbar: page
-      .locator("bard-simple-snack-bar, .mat-mdc-simple-snack-bar")
+      .locator(GEMINI_SNACKBAR)
       .last(),
     lastResponse: page.locator("model-response, response-container").last(),
   };

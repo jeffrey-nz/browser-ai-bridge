@@ -1,6 +1,7 @@
 import express from "express";
 import { getBrowserContext } from "../browser.js";
 import { diagnoseBlockedPage } from "#ai/shared/blockedPage.js";
+import { detectCaptcha } from "#ai/shared/captcha.js";
 import { PROVIDERS_TO_LOGIN } from "../startup/providers.js";
 
 //[[ IS EACH PROVIDER SIGNED IN? Asked of a fresh tab of its own, for each one, because a
@@ -18,6 +19,22 @@ async function stateOf(context, provider) {
     await page.goto(provider.url, { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.waitForTimeout(SETTLE_MS);
     const url = page.url();
+    //[[ A MODAL HIDES THE SIGN-IN CONTROL FROM THE CHECK BELOW. 2026-12-05, laptop bridge: Mistral
+    //   greeted a guest with a "Vibe Terms of Service" Radix dialog. A modal marks everything outside
+    //   it aria-hidden, so getByRole could not see the page's "Sign in" link, the composer behind the
+    //   dialog was still "visible", and a guest page reported signedIn — while every real turn failed
+    //   with "the composer holds 1 of 514 characters" because the dialog's focus trap ate the typing.
+    //   An open modal therefore says so, and decides nothing. ]]
+    const captcha = await detectCaptcha(page);
+    if (captcha) return { state: "captcha", url, detail: `${captcha.kind}: ${captcha.detail}` };
+    const modal = await page
+      .locator('[role="dialog"][aria-modal="true"], [role="alertdialog"], [role="dialog"][data-state="open"]')
+      .first();
+    if (await modal.isVisible({ timeout: 800 }).catch(() => false)) {
+      const title = ((await modal.getAttribute("aria-label").catch(() => null)) ||
+        (await modal.locator("h1, h2, h3, [id*='title' i]").first().innerText({ timeout: 800 }).catch(() => "")) || "untitled").trim().slice(0, 80);
+      return { state: "unknown", url, detail: `a dialog covers the page: "${title}"` };
+    }
     const diagnosis = await diagnoseBlockedPage(page);
     if (diagnosis?.kind === "suspended") return { state: "suspended", url, detail: diagnosis.notice };
     if (diagnosis?.kind === "signedOut") return { state: "signedOut", url, detail: diagnosis.guest ? "guest page" : "sign-in wall" };

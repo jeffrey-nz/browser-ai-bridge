@@ -30,11 +30,22 @@ const MANAGER = fs.readFileSync(
  */
 
 test("creation consults the same per-provider cap the janitor reports", () => {
+  //   Since 2026-12-05 through capFor, which starts from the janitor's one limit
+  //   and can only lower it for a provider whose spec asks (Meta Muse: 1).
   assert.match(
     MANAGER,
-    /TAB_LIMITS\.maxSessionsPerProvider/,
+    /import \{[^}]*\bcapFor\b[^}]*\} from "\.\/TabJanitor\.js"/,
     "the limit must be the one limit, not a second number that can drift",
   );
+  assert.match(MANAGER, /sessionsFor\(\)\.length >= capFor\(providerId\)/);
+});
+
+test("capFor: the fleet cap, lowered (never raised) by a spec's maxSessions", async () => {
+  const { capFor, LIMITS } = await import("../src/session/TabJanitor.js");
+  assert.equal(capFor("chatgpt"), LIMITS.maxSessionsPerProvider);
+  assert.equal(capFor("muse"), 1, "Muse is one conversation: one tab");
+  assert.equal(capFor("muse", { maxSessionsPerProvider: 0.5 }), 0.5);
+  assert.equal(capFor("no-such-provider"), LIMITS.maxSessionsPerProvider);
 });
 
 test("a caller WAITS for a session rather than opening another tab", () => {

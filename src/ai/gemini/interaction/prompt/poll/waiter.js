@@ -1,4 +1,16 @@
+import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import crypto from "node:crypto";
+
+//[[ 2026-11-30, MEASURED on the :3334 image bridge: a refused turn ("Something went wrong (1095)") and a stall both
+//   THROW inside pollUntil's predicate, and pollUntil retries every throw not marked terminal (src/shims/utils/
+//   poller.js isTerminal, since 2026-09-24). So "ERROR_13" and "TIMEOUT" never reached the catch below that reads
+//   them: the log said "No response progress — treating as stalled" every 2.5 s for the full 900 s, and a refusal
+//   the snackbar check had seen cost fifteen minutes. They are the poll's own verdicts, so they end it. ]]
+export function pollStop(message) {
+  const err = new Error(message);
+  err.terminal = true;
+  return err;
+}
 import { logger } from "#utils/logger.js";
 import { eventBus } from "#web/eventBus.js";
 import { pollUntil } from "#utils/poller.js";
@@ -87,12 +99,10 @@ export async function waitForGeminiCompletion(
     if (initialMessageCount > 0) {
       await page
         .waitForFunction(
-          ({ count, errTexts }) => {
+          ({ count, errTexts, snackSel }) => {
             // Bail early if "Something went wrong" snackbar appears — no point
             // waiting 45s for a response that will never come.
-            const snackbar = document.querySelector(
-              "bard-simple-snack-bar, .mat-mdc-simple-snack-bar",
-            );
+            const snackbar = document.querySelector(snackSel);
             if (snackbar && snackbar.offsetParent !== null) {
               const txt = (snackbar.textContent || "").toLowerCase();
               if (errTexts.some((t) => txt.includes(t))) return true;
@@ -106,6 +116,7 @@ export async function waitForGeminiCompletion(
           {
             count: initialMessageCount,
             errTexts: ["something went wrong", "(13)"],
+            snackSel: GEMINI_SNACKBAR,
           },
           { timeout: 45000 },
         )
@@ -141,7 +152,7 @@ export async function waitForGeminiCompletion(
         if (aborted) throw new Error("Aborted (Web UI)");
 
         const errorState = await checkSnackbarError(locators.snackbar);
-        if (errorState) throw new Error("ERROR_13");
+        if (errorState) throw pollStop("ERROR_13");
 
         // Dismiss Gemini canvas/artifact panel if it opens — prevents 200+ second
         // generation delays from canvas content that the pipeline can't read anyway.
@@ -237,7 +248,7 @@ export async function waitForGeminiCompletion(
           logger.warn(
             "[Gemini Poll] No response progress — treating as stalled",
           );
-          throw new Error("TIMEOUT");
+          throw pollStop("TIMEOUT");
         }
 
         // Stall guard B — screenshot: while Gemini is still "generating" the
@@ -264,7 +275,7 @@ export async function waitForGeminiCompletion(
               logger.warn(
                 "[Gemini Poll] Page visually frozen while generating — treating as stalled",
               );
-              throw new Error("TIMEOUT");
+              throw pollStop("TIMEOUT");
             }
           }
         } else if (!isGenerating) {

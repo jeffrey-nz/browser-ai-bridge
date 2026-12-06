@@ -161,6 +161,28 @@ function restoreDunders(text) {
   return text.replace(DUNDER_RE, "__$1__");
 }
 
+//[[ THE COPY BUTTON ESCAPES WHAT WAS NOT IN A CODE BLOCK.
+//
+//   Seen 2026-12-05: a JSON array the model wrote as plain text came back from
+//   the Copy button as `[\ &#x20; "резервация",\ &#x20; "хотел",\ ...` — every
+//   line break a markdown hard break (a trailing backslash) and every leading
+//   space the entity &#x20;, so the caller's JSON parse failed three attempts
+//   running. Undone only when the text plainly carries that serializer's marks
+//   and holds no code fence, whose contents the serializer leaves alone. ]]
+export function unescapeCopiedMarkdown(text) {
+  if (!text || text.includes("```")) return text;
+  const lines = text.split("\n");
+  const hardBreaks = lines.slice(0, -1).filter((l) => /\\[ \t]*\r?$/.test(l)).length;
+  const marked =
+    /&#(?:x[0-9a-f]+|[0-9]+);/i.test(text) ||
+    (lines.length >= 3 && hardBreaks >= 0.8 * (lines.length - 1));
+  if (!marked) return text;
+  return text
+    .replace(/\\[ \t]*\r?\n/g, "\n")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#([0-9]+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)));
+}
+
 /**
  * Extract the response via ChatGPT's own "Copy" button.
  *
@@ -299,7 +321,7 @@ export async function extractChatGptResponse(page) {
     if (repliesInTurn === 1) {
       const copyText = await extractViaCopyButton(page, lastTurn);
       if (copyText && copyText.length > 10)
-        return restoreDunders(cleanAiResponse(copyText));
+        return restoreDunders(cleanAiResponse(unescapeCopiedMarkdown(copyText)));
     }
 
     const codeAwareText = await extractMarkdownPreservingCode(page, lastAssistant);

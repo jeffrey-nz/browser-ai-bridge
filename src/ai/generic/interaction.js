@@ -1,4 +1,5 @@
 import { log } from "#app/ui/log.js";
+import { captchaGate } from "../../session/CaptchaHandoff.js";
 import { colors } from "#app/ui/colors.js";
 import { logger } from "#utils/logger.js";
 import { pollUntil } from "#utils/poller.js";
@@ -57,13 +58,21 @@ export function makeInteraction(spec) {
         .catch((e) => logger.warn(`[${spec.name}] navigate: ${e.message}`));
     }
 
-    await input(page)
+    const appeared = await input(page)
       .waitFor({ state: "visible", timeout: 15000 })
-      .catch(() => {
-        logger.warn(
-          `[${spec.name}] composer did not appear — is it signed in?`,
-        );
-      });
+      .then(() => true)
+      .catch(() => false);
+    if (!appeared) {
+      //[[ NO COMPOSER IS OFTEN A QUOTA PAGE, NOT A SIGN-OUT. 2026-12-05, laptop bridge:
+      //   kimi.ai sent a signed-in account straight to
+      //   /membership/pricing?from=reason_quota_exceeded_chat. This only warned "is it
+      //   signed in?" and carried on, so the turn failed five minutes later as "Polling
+      //   timed out" and the next one walked into the same page. Ask the limit check
+      //   first; a hit becomes the same rateLimited hand-off a blocked send gets. ]]
+      const blocked = await checkRateLimitHit(page);
+      if (blocked) throw limitError(blocked, "no composer");
+      logger.warn(`[${spec.name}] composer did not appear — is it signed in?`);
+    }
     await page.waitForTimeout(600);
     log(`  ${colors.green("✔")} Clean context established.`);
   }
@@ -101,20 +110,36 @@ export function makeInteraction(spec) {
       const blocked = await checkRateLimitHit(page);
       if (blocked) {
         await dismissModals(page).catch(() => {});
-        const e = new Error(
-          blocked && blocked.seconds
-            ? describeLimit(spec.name, blocked.seconds, blocked.notice)
-            : `${spec.name} is over capacity (send blocked)`,
-        );
-        e.rateLimited = true;
-        if (blocked && blocked.seconds) {
-          e.cooldownSeconds = blocked.seconds;
-          e.limitNotice = blocked.notice;
-        }
-        throw e;
+        throw limitError(blocked, "send blocked");
       }
       throw err;
     }
+  }
+
+  function captchaError(hit) {
+    const e = new Error(
+      `${spec.name}: ${hit.notice}. Held off for ${Math.ceil(hit.seconds / 60)} min; a reload cannot clear it.`,
+    );
+    e.rateLimited = true;
+    e.captcha = hit.captcha;
+    e.cooldownSeconds = hit.seconds;
+    e.limitNotice = hit.notice;
+    return e;
+  }
+
+  function limitError(blocked, what) {
+    if (blocked && blocked.captcha) return captchaError(blocked);
+    const e = new Error(
+      blocked && blocked.seconds
+        ? describeLimit(spec.name, blocked.seconds, blocked.notice)
+        : `${spec.name} is over capacity (${what})`,
+    );
+    e.rateLimited = true;
+    if (blocked && blocked.seconds) {
+      e.cooldownSeconds = blocked.seconds;
+      e.limitNotice = blocked.notice;
+    }
+    return e;
   }
 
   //[[ THE LAST *OUTERMOST* MATCH, NOT THE LAST MATCH IN DOCUMENT ORDER.
@@ -148,17 +173,59 @@ export function makeInteraction(spec) {
   //   Monaco viewport that mounts only the visible rows, so the container's
   //   innerText is genuinely partial for a long answer and no selector can reach
   //   the rest. `detectTruncation` below is what refuses those. ]]
-  async function readAnswer(page) {
-    const texts = await page
+  //[[ A CONTINUING THREAD HAS NO FRESH PAGE (spec.continuingThread, 2026-12-05).
+  //   Every other provider starts each turn in a new chat, so the last answer
+  //   on the page is this turn's. Meta Muse has no new chat: the previous turn's
+  //   answer is still the last bubble when this turn starts, it is non-empty and
+  //   it does not change, so the stability check below accepted it within five
+  //   seconds and bridge:health got the previous reply back as this one's.
+  //   For such a spec every answer block on the page is MARKED just before the
+  //   send (data-bridge-before-send), and only unmarked blocks are this turn's.
+  //   They are joined, because an agent can answer one turn in several bubbles.
+  //   Marked, not counted: Muse keeps only its last four bubbles mounted, so
+  //   after a new answer the count was still four, nothing lay "past" the
+  //   baseline, and the first real turn waited out the full poll timeout with
+  //   the answer on screen (2026-12-05, 16:31). ]]
+  //   Kept per page: one interaction serves every tab of its provider.
+  const turnBaselines = new WeakMap();
+  const baselineOf = (page) =>
+    turnBaselines.has(page) ? turnBaselines.get(page) : null;
+
+  const BEFORE_SEND = "data-bridge-before-send";
+
+  async function outermostAnswers(page, { newOnly = false } = {}) {
+    return page
       .locator(L.responseBlock)
-      .evaluateAll((nodes) =>
-        nodes
-          .filter(
-            (n) => !nodes.some((other) => other !== n && other.contains(n)),
-          )
-          .map((n) => n.innerText || ""),
+      .evaluateAll(
+        (nodes, opts) =>
+          nodes
+            .filter(
+              (n) => !nodes.some((other) => other !== n && other.contains(n)),
+            )
+            .filter((n) => !(opts && opts.newOnly) || !n.hasAttribute(opts.attr))
+            .map((n) => n.innerText || ""),
+        { attr: BEFORE_SEND, newOnly },
       )
-      .catch(() => []);
+      .catch(() => null);
+  }
+
+  async function markAnswersBeforeSend(page) {
+    await page
+      .locator(L.responseBlock)
+      .evaluateAll(
+        (nodes, attr) => nodes.forEach((n) => n.setAttribute(attr, "1")),
+        BEFORE_SEND,
+      )
+      .catch(() => {});
+  }
+
+  async function readAnswer(page) {
+    if (baselineOf(page) !== null) {
+      return ((await outermostAnswers(page, { newOnly: true })) || []).join(
+        "\n\n",
+      );
+    }
+    const texts = (await outermostAnswers(page)) || [];
     if (texts.length) return texts[texts.length - 1];
     // evaluateAll is unavailable on some fakes and on a page that navigated
     // mid-poll; the original single-element read is a safe fallback.
@@ -199,6 +266,21 @@ export function makeInteraction(spec) {
   //   stays valid as one; an array is checked phrase by phrase and hits on the
   //   first match. See the kimi entry in specs.js for why a list exists. ]]
   async function checkRateLimitHit(page) {
+    //[[ A human check is not a quota, but it is met in the same three places (no composer,
+    //   a send that will not land, a poll that never settles) and wants the same answer:
+    //   stop asking this provider for now. captchaGate also calls the owner to it when
+    //   SOLVE_CAPTCHAS=owner (src/session/CaptchaHandoff.js). ]]
+    const captcha = await captchaGate(page, spec.id, spec.name).catch(() => null);
+    if (captcha) return captcha;
+    //[[ A quota page can say so in its ADDRESS and nowhere in its text: kimi.ai's
+    //   /membership/pricing?from=reason_quota_exceeded_chat is a pricing table. The
+    //   page states no reset time, so the hold is spec.rateLimitUrlSeconds (1 h default). ]]
+    const at = typeof page.url === "function" ? String(page.url() || "") : "";
+    if (spec.rateLimitUrl && spec.rateLimitUrl.test(at)) {
+      const notice = `redirected to ${at.slice(0, 120)}`;
+      logger.warn(`[${spec.name}] quota page: ${notice}`);
+      return { seconds: spec.rateLimitUrlSeconds || 3600, notice };
+    }
     const phrases = spec.rateLimit
       ? Array.isArray(spec.rateLimit)
         ? spec.rateLimit
@@ -266,6 +348,7 @@ export function makeInteraction(spec) {
           //   is over capacity, so without this the poll would sit watching an
           //   empty composer until it timed out. ]]
           const hit = await checkRateLimitHit(page);
+          if (hit && hit.captcha) throw captchaError(hit);
           if (hit) {
             const err = new Error(
               hit && hit.seconds
@@ -278,6 +361,21 @@ export function makeInteraction(spec) {
               err.limitNotice = hit.notice;
             }
             throw err;
+          }
+
+          //   A continuing thread's turn is not over while the site still shows
+          //   its stop control: an agent can pause between bubbles for longer
+          //   than the stability window.
+          if (baselineOf(page) !== null && L.stopBtn) {
+            const running = await page
+              .locator(L.stopBtn)
+              .first()
+              .isVisible()
+              .catch(() => false);
+            if (running) {
+              stable = 0;
+              return false;
+            }
           }
 
           const txt = await readAnswer(page);
@@ -300,9 +398,14 @@ export function makeInteraction(spec) {
   }
 
   async function extractResponse(page) {
-    const block = page.locator(L.responseBlock).last();
-    let text = await extractText(page, block).catch(() => "");
-    if (!text || !text.trim()) text = await readAnswer(page);
+    let text = "";
+    if (baselineOf(page) !== null) {
+      text = await readAnswer(page);
+    } else {
+      const block = page.locator(L.responseBlock).last();
+      text = await extractText(page, block).catch(() => "");
+      if (!text || !text.trim()) text = await readAnswer(page);
+    }
     //[[ A site-specific header that is not part of the answer. GLM renders its
     //   collapsed reasoning block as the literal words "Thought Process", so
     //   without this every reply arrives as "Thought Process <answer>" and a
@@ -332,17 +435,72 @@ export function makeInteraction(spec) {
   }
 
   async function sendPromptAndWait(page, text, label = "Prompt") {
-    return runPromptWorkflow(page, text, label, {
-      providerName: spec.name,
-      injectText,
-      clickSend,
-      waitForCompletion,
-      extractResponse,
-    });
+    if (!spec.continuingThread) {
+      return runPromptWorkflow(page, text, label, {
+        providerName: spec.name,
+        injectText,
+        clickSend,
+        waitForCompletion,
+        extractResponse,
+      });
+    }
+    //   Marked at the send, not before injectText: a retry inside the workflow
+    //   re-sends, and must not take the previous attempt's reply as its own.
+    const markThenSend = async (p) => {
+      await markAnswersBeforeSend(p);
+      turnBaselines.set(p, true);
+      return clickSend(p);
+    };
+    try {
+      return await runPromptWorkflow(page, text, label, {
+        providerName: spec.name,
+        injectText,
+        clickSend: markThenSend,
+        waitForCompletion,
+        extractResponse,
+      });
+    } finally {
+      turnBaselines.delete(page);
+    }
+  }
+
+  //[[ 2026-11-17, MEASURED: Kimi keeps unsent attachments through New Chat AND a reload, so every image turn
+  //   that failed to send left its picture in the composer. They piled up to Kimi's 50-file cap; the 51st
+  //   upload then failed Kimi's own validation (`.image-thumbnail.error`), the send control never appeared,
+  //   and every image turn ran out its retries ("input did not clear and generation did not start"). A spec's
+  //   `attachClear` {thumb, remove} removes whatever is already there before this turn's upload: the remove
+  //   control is clicked where it is mounted, and a thumbnail is hovered first where it mounts only on hover
+  //   (T-031 found it hover-only in 2026-08; it was mounted without hover on 2026-11-17). ]]
+  async function clearStaleAttachments(page) {
+    const clear = spec.attachClear;
+    if (!clear) return 0;
+    let removed = 0;
+    for (let i = 0; i < 80; i++) {
+      const thumbs = page.locator(clear.thumb);
+      if ((await thumbs.count()) === 0) break;
+      const first = thumbs.first();
+      let btn = first.locator(clear.remove);
+      if ((await btn.count()) === 0) {
+        await first.hover({ timeout: 2000 }).catch(() => {});
+        btn = first.locator(clear.remove);
+      }
+      if ((await btn.count()) === 0) {
+        logger.warn(`[${spec.name}] a stale attachment has no remove control; ${await thumbs.count()} left`);
+        break;
+      }
+      await btn.first().click({ force: true, timeout: 2000 }).catch(() => {});
+      removed++;
+      await page.waitForTimeout(150);
+    }
+    if (removed) logger.info(`[${spec.name}] removed ${removed} stale attachment(s) from the composer`);
+    return removed;
   }
 
   async function sendPromptWithFile(page, filePath, text, label = "Visual QA") {
     logger.info(`[${spec.name}] Uploading ${filePath}`);
+    await clearStaleAttachments(page).catch((err) =>
+      logger.warn(`[${spec.name}] clearing stale attachments failed: ${err.message}`),
+    );
     let imageAttached = false;
     let imageAttachedCause;
     // T-053: see uploadFile.js's evidenceOut comment — a `true` gets a

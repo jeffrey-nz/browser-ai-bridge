@@ -44,7 +44,9 @@ export async function handleGeminiError(err, page) {
         ok: false,
         needsRotation: true,
         rateLimited: true,
-        reason: "Gemini UI Error (13) - Forced Cooldown applied",
+        reason: err.snackText
+          ? `Gemini refused the turn: "${err.snackText}" - Forced Cooldown applied`
+          : "Gemini UI Error (13) - Forced Cooldown applied",
       },
     };
   }

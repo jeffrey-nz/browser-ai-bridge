@@ -34,6 +34,21 @@ import { logger } from "#utils/logger.js";
 import { GENERIC_SPECS } from "#ai/generic/specs.js";
 import { isCopilotUrl } from "#ai/copilot/client/navigation.js";
 
+//[[ A PROVIDER CAN ASK FOR FEWER TABS THAN THE FLEET CAP (spec.maxSessions, 2026-12-05).
+//   Meta Muse is one continuing conversation per account: every tab shows the
+//   same thread, so two tabs means two prompts interleaved in one conversation
+//   and each turn reading the other's answer. On its first real run the pool
+//   warmed a standby Muse tab beside the working one, and a third was open. A
+//   spec's maxSessions lowers the cap for that provider alone, everywhere the
+//   cap is enforced: Manager (new sessions wait), Pool (no standby past it) and
+//   the janitor (evicts over it). It can only lower the fleet cap, never raise it. ]]
+export function capFor(providerId, limits = LIMITS) {
+  const own = Number(GENERIC_SPECS[providerId]?.maxSessions);
+  return Number.isFinite(own) && own > 0
+    ? Math.min(own, limits.maxSessionsPerProvider)
+    : limits.maxSessionsPerProvider;
+}
+
 export const LIMITS = {
   // Registered sessions a provider may hold, pool tab not included.
   maxSessionsPerProvider: Number(process.env.MAX_TABS_PER_PROVIDER ?? 3),
@@ -213,7 +228,7 @@ export function planCleanup({
     byProvider.get(s.providerId).push(s);
   }
   for (const [providerId, list] of byProvider) {
-    let over = list.length - limits.maxSessionsPerProvider;
+    let over = list.length - capFor(providerId, limits);
     if (over <= 0) continue;
     const evictable = list
       .filter((s) => !s.locked)
@@ -227,7 +242,7 @@ export function planCleanup({
       if (over <= 0) break;
       closeSessions.push({
         id: s.id,
-        reason: `${providerId} over cap of ${limits.maxSessionsPerProvider} (idle ${Math.round((now - lastUsed) / 1000)}s)`,
+        reason: `${providerId} over cap of ${capFor(providerId, limits)} (idle ${Math.round((now - lastUsed) / 1000)}s)`,
       });
       over--;
     }

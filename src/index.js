@@ -10,6 +10,7 @@ import {
 import { startServer } from "./server.js";
 import { runLoginSequence } from "./startup/authSequence.js";
 import { parseEnabledProviders } from "./startup/providers.js";
+import { survivableRejection } from "./startup/survivableRejection.js";
 import {
   killZombieProcess,
   writePidFile,
@@ -45,13 +46,12 @@ function resetProviders() {
 }
 
 async function init() {
-  // Two tools attached to one Chrome race to dismiss a page's dialog. When the other one wins,
-  // Playwright's own auto-dismiss rejects with "No dialog is showing" on a promise nobody holds,
-  // and Node ends the process: every bridge job on the Mac failed on 2026-10-30 from a dialog in a
-  // tab that was not the bridge's. Only this exact loss is survivable; anything else still crashes.
+  // Losses another CDP client on the shared Chrome causes (src/startup/survivableRejection.js):
+  // only those exact ones are survivable; anything else still crashes.
   process.on("unhandledRejection", (err) => {
-    if (/Page\.handleJavaScriptDialog.*No dialog is showing/.test(String(err && err.message))) {
-      logger.warn("[Browser] Another CDP client dismissed a dialog first; carrying on");
+    const why = survivableRejection(err);
+    if (why) {
+      logger.warn(`[Browser] ${why}`);
       return;
     }
     throw err;

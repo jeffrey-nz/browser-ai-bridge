@@ -120,6 +120,12 @@ export const GENERIC_SPECS = {
     //        page at all.) ]]
     attachEvidence: ".image-thumbnail.success",
     requireGrowth: true,
+    // 2026-11-17: leftovers piled up to Kimi's 50-file cap and every upload after failed validation; each turn
+    // now starts with an empty attachment area (clearStaleAttachments, interaction.js).
+    attachClear: {
+      thumb: ".chat-editor-attachment-area .image-thumbnail",
+      remove: ".image-delete-icon",
+    },
     //[[ T-035, MEASURED (2026-08-21): the inherited 6000ms default
     //   (uploadFile.js) was never chosen for kimi — nothing in src/ ever
     //   passed a verifyTimeoutMs override before this. 10 unthrottled, live
@@ -156,7 +162,14 @@ export const GENERIC_SPECS = {
       "Too many people are chatting",
       "dedicated priority queue",
       "Too many requests",
+      //   2026-12-05: a "Tips / Credits used up. / Got it / Upgrade" modal on send,
+      //   the composer left holding the prompt. Only a credit notice says it.
+      "Credits used up",
     ],
+    //[[ 2026-12-05: a signed-in account over its quota is sent to
+    //   /membership/pricing?from=reason_quota_exceeded_chat, a page with no
+    //   composer and none of the phrases above. ]]
+    rateLimitUrl: /[?&]from=reason_quota_exceeded/i,
     dismiss: ["Got it", "Close"],
   },
 
@@ -231,14 +244,18 @@ export const GENERIC_SPECS = {
     locators: {
       newChatBtn: "a[href='/'], button:has-text('New Chat')",
       inputBox: "textarea#chat-input",
-      sendBtn: "button.sendMessageButton",
+      //[[ 2026-12-05: the class went; the button is now #send-message-button,
+      //   aria-label "Send Message". The class stays last for a rollback. ]]
+      sendBtn: "#send-message-button, button[aria-label='Send Message' i], button.sendMessageButton",
       stopBtn: "button[class*='stop' i]",
       responseBlock: "[class*='markdown' i], [class*='prose' i]",
       doneSignal: null,
     },
     attachBtn: "input[type='file']",
     rateLimit: null,
-    dismiss: [],
+    //[[ 2026-12-05: a "GLM-5.4 Launches" announcement (role=dialog, two pages,
+    //   an icon button labelled "Close") opens over the composer for the account. ]]
+    dismiss: ["Close"],
     //[[ GLM prefixes its answer with a collapsed reasoning block that renders as
     //   the literal words "Thought Process". Left in, every answer arrives as
     //   "Thought Process <answer>" and anything parsing a one-word reply breaks. ]]
@@ -330,9 +347,16 @@ export const GENERIC_SPECS = {
     //   button's label is "Close Chat and Work introduction"; matching on
     //   "introduction" also catches the next "Close … introduction" tour. Not
     //   "Skip": the feedback row under every answer has a Skip button too. ]]
-    dismiss: ["introduction"],
+    //   2026-12-05, signed in: a "New Connectors, powered by MCP" announcement
+    //   (Later / View Connectors) did the same, "composer holds 2 of 57". "Later"
+    //   and "Not now" are announcement-only words; the feedback row has neither.
+    dismiss: ["introduction", "Later", "Not now"],
     //[[ The message group carries the turn timestamp and the feedback row, so a
     //   one-word reply came back as "ready 2:24am Was this helpful? Skip". ]]
+    //[[ 2026-12-05: signed in, Mistral opens each answer with its reasoning line,
+    //   "Thought for 1s", inside the same message group, so PONG came back as
+    //   "Thought for 1s PONG". ]]
+    stripPrefix: /^\s*Thought for (?:a few |\d+\s*)?(?:s|sec(?:ond)?s?|min(?:ute)?s?)\b\s*/i,
     stripSuffix: /\s*\d{1,2}:\d{2}\s*(?:am|pm)\b[\s\S]*$/i,
   },
 
@@ -358,6 +382,55 @@ export const GENERIC_SPECS = {
         "button[aria-label*='submit' i], button[data-testid*='submit' i]",
       stopBtn: "button[aria-label*='stop' i]",
       responseBlock: "[class*='prose' i], [class*='markdown' i]",
+      doneSignal: null,
+    },
+    attachBtn: "input[type='file']",
+    rateLimit: null,
+    dismiss: [],
+  },
+
+  //[[ META MUSE (muse.ai), READ OFF THE SIGNED-IN PAGE ON 2026-12-05.
+  //   Muse is a Meta Account product (US 2026-09, Australia 2026-11-17, UK
+  //   2026-11-24): muse@gonglogic.com, no password. Signing in is a mailed code,
+  //   then "Continue with your Meta Account", and for a new account Meta's
+  //   checkpoints: a reCAPTCHA, a verification selfie, and a credit-card age
+  //   check. All three are the owner's (he did them on 5 Dec), so a sign-out is
+  //   not something the bridge can repair.
+  //   The page (its own class prefix is "hatch"):
+  //     - the composer is a plain <textarea aria-label="Message">;
+  //     - Send appears once there is text; while a turn runs it is replaced by
+  //       data-testid="hatch-composer-stop-button" (aria-label "Stop");
+  //     - each assistant bubble is [data-hatch-assistant-message-body="true"], and
+  //       its innerText is the answer alone (no timestamp or reaction row). An
+  //       ordinary answer is ONE bubble; only the scripted onboarding split a
+  //       turn into several.
+  //   THERE IS NO "NEW CHAT". Muse is one continuing conversation with the
+  //   agent, plus optional "side chats" that pile up in a sidebar. newChatBtn
+  //   matches nothing on purpose, so startNewChat reloads muse.ai, which is the
+  //   main conversation: every prompt must carry its own context. Muse also
+  //   keeps memory across prompts and runs tasks on its own computer; it may ask
+  //   for approval before acting ("Approvals"), which reads as a question rather
+  //   than an answer. Send it self-contained text work, never tasks.
+  //   Meta says interactions with its AIs are used to develop them: do not send
+  //   anything private through it.
+  //   Its free tier is metered; the meter's wording is not known yet, so the
+  //   shared detectLimitOnPage is the only limit check. ]]
+  muse: {
+    id: "muse",
+    name: "Meta Muse",
+    url: "https://muse.ai/",
+    //   One conversation, never a fresh page: see interaction.js, turnBaseline.
+    continuingThread: true,
+    //   One tab, no standby: see TabJanitor.js, capFor.
+    maxSessions: 1,
+    urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*muse\.ai(\/|$)/i.test(u),
+    maxPromptChars: 100000,
+    locators: {
+      newChatBtn: "[data-testid='hatch-new-chat-does-not-exist']",
+      inputBox: "textarea[aria-label='Message']",
+      sendBtn: "button[aria-label='Send']",
+      stopBtn: "[data-testid='hatch-composer-stop-button'], button[aria-label='Stop']",
+      responseBlock: "[data-hatch-assistant-message-body='true']",
       doneSignal: null,
     },
     attachBtn: "input[type='file']",

@@ -450,3 +450,20 @@ test("1c: a session already being closed by rule 1 is not listed twice", () => {
   });
   assert.equal(plan.closeSessions.filter((c) => c.id === "s1").length, 1);
 });
+
+test("copilot.com is Copilot (the host moved from copilot.microsoft.com; 2026-12-05)", async () => {
+  const { providerForUrl } = await import("../src/session/TabJanitor.js");
+  for (const u of [
+    "https://copilot.com/chat",
+    "https://copilot.com/en-gb/",
+    "https://copilot.com/chat/conversation/a323e81c",
+    "https://www.copilot.com/",
+    "https://copilot.microsoft.com/",
+    "https://www.bing.com/chat?q=x",
+  ]) assert.equal(providerForUrl(u), "copilot", u);
+  for (const u of [
+    "https://notcopilot.com/chat",
+    "https://example.com/?next=https://copilot.com/chat",
+    "https://www.bing.com/search?q=chat",
+  ]) assert.notEqual(providerForUrl(u), "copilot", u);
+});

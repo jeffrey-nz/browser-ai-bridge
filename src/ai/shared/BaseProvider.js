@@ -110,7 +110,8 @@ export class BaseProvider {
   async close() {
     if (this.page) {
       _ownedPages.delete(this.page);
-      if (!this.page.isClosed()) {
+      // A tab handed to the owner (a captcha) is theirs until they are done with it.
+      if (!this.page.isClosed() && !isInheritedPage(this.page)) {
         await this.page.close().catch(() => {});
       }
     }

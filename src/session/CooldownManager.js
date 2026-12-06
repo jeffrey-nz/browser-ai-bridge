@@ -45,6 +45,7 @@ export const WRITABLE_PROVIDERS = new Set([
   "zai",
   "mistral",
   "perplexity",
+  "muse",
   "chatgpt",
   "copilot",
   "grok",
@@ -107,6 +108,20 @@ class CooldownManager {
       active: true,
       remainingSeconds: seconds,
       until: unlockTime,
+    });
+  }
+
+  /** Lift a cooldown early (a captcha the owner solved). */
+  clear(providerId) {
+    if (!this.cooldowns.has(providerId)) return;
+    this.cooldowns.delete(providerId);
+    this.reasons.delete(providerId);
+    logger.info(`[Cooldown] ${providerId} cooldown lifted`);
+    eventBus.emit("sync_event", {
+      type: "provider_cooldown",
+      provider: providerId,
+      active: false,
+      remainingSeconds: 0,
     });
   }
 

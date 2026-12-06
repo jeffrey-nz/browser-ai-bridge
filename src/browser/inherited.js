@@ -44,6 +44,33 @@ export async function stampBridgeOwned(page) {
   ).catch(() => {});
 }
 
+/**
+ * HAND A TAB TO THE OWNER (a captcha only they can clear; src/session/CaptchaHandoff.js).
+ * It is treated exactly like a tab that was here before the bridge: unmarked and inherited,
+ * so the janitor never closes it, no session adopts it, and closing its session leaves it.
+ */
+export async function releaseToOwner(page) {
+  if (!page || page.isClosed?.()) return;
+  inherited.add(page);
+  await withTimeout(
+    page.evaluate((k) => {
+      try {
+        sessionStorage.removeItem(k);
+      } catch {
+        /* opaque origin */
+      }
+    }, BRIDGE_MARK_KEY),
+    2000,
+  ).catch(() => {});
+}
+
+/** Take a released tab back once the owner is done with it. */
+export async function reclaimFromOwner(page) {
+  if (!page || page.isClosed?.()) return;
+  inherited.delete(page);
+  await stampBridgeOwned(page);
+}
+
 async function readMark(page) {
   return withTimeout(
     page.evaluate((k) => {

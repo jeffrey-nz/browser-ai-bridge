@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `muse`: Meta's Muse (muse.ai) as a generic provider, **provisional**. Its
+  account is a Meta Account; signing in from the bridge's Chrome stopped at a
+  reCAPTCHA, so the signed-in chat page has not been read and its chat
+  selectors are role/ARIA guesses built to fail visibly (no match, a timeout)
+  rather than return the prompt. `/api/auth` already reads its signed-out
+  landing page correctly. No default list names it.
+
 ### Fixed
 
 - `npm test` runs on Windows. The script was `NODE_ENV=test node --test`, POSIX

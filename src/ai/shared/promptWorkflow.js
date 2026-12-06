@@ -8,6 +8,9 @@ import {
   isGuestPage,
 } from "#ai/shared/blockedPage.js";
 import { cooldownManager } from "../../session/CooldownManager.js";
+import { captchaGate } from "../../session/CaptchaHandoff.js";
+import { detectContextFull, contextFullError } from "#ai/shared/contextFull.js";
+import { detectTimedHold, timedHoldError } from "#ai/shared/timedHold.js";
 
 const GUEST_PAGE_LOOKS = 15; // a second apart, so a page gets 15s to finish loading
 
@@ -15,6 +18,18 @@ export async function runPromptWorkflow(page, text, label, options) {
   try {
     return await _runPromptWorkflowInner(page, text, label, options);
   } catch (err) {
+    //   A full conversation: also checked here, because the notice can replace
+    //   the composer mid-turn and the send then fails as "input did not clear".
+    const notice = err.needsRotation
+      ? null
+      : await detectContextFull(page);
+    if (err.needsRotation || notice) {
+      const reason = notice
+        ? contextFullError(options.providerName, notice).message
+        : err.message;
+      logger.warn(`[Prompt Workflow] ${reason} — a fresh chat will take the turn.`);
+      return { ok: false, needsRotation: true, contextFull: true, reason };
+    }
     if (err.suspended) {
       // A suspension has a stated end time and is already on the cooldown
       // store; the chain must skip this provider, not wait on it.
@@ -127,6 +142,11 @@ async function _runPromptWorkflowInner(page, text, label, options) {
     throw e;
   }
 
+  const fullBefore = await detectContextFull(page);
+  if (fullBefore) throw contextFullError(providerName, fullBefore);
+  const holdBefore = await detectTimedHold(page);
+  if (holdBefore) throw timedHoldError(providerName, holdBefore);
+
   logger.info(`🚀 Injecting ${label} (${providerName})...`);
   logger.trace(
     { type: "outbound", provider: providerName, label, text },
@@ -149,6 +169,9 @@ async function _runPromptWorkflowInner(page, text, label, options) {
 
   while (!ok) {
     spinner.fail(`${providerName} stalled, timed out, or was blocked.`);
+
+    const fullNow = await detectContextFull(page);
+    if (fullNow) throw contextFullError(providerName, fullNow);
 
     // Before opening the interactive recovery dashboard, attempt an early
     // extraction. Two cases:
@@ -304,6 +327,26 @@ async function _injectAndSendWithRecovery(
     //   a sign-in wall, and retrying one costs a full locator timeout plus the
     //   backoff, every turn, for as long as the block lasts. Ask the page which
     //   it is before spending that. ]]
+    const captcha = await captchaGate(
+      page,
+      String(providerName).toLowerCase(),
+      providerName,
+    ).catch(() => null);
+    if (captcha) {
+      const e = new Error(
+        `${providerName}: ${captcha.notice}. Held off for ${Math.ceil(captcha.seconds / 60)} min; a reload cannot clear it.`,
+      );
+      e.rateLimited = true;
+      e.captcha = captcha.captcha;
+      e.cooldownSeconds = captcha.seconds;
+      e.limitNotice = captcha.notice;
+      throw e;
+    }
+
+    //   A disabled send under "Try again in N minutes": no reload clears it.
+    const hold = await detectTimedHold(page);
+    if (hold) throw timedHoldError(providerName, hold);
+
     const blocked = await diagnoseBlockedPage(page).catch(() => null);
     if (blocked) {
       const reason = describeBlock(providerName, blocked);
