@@ -1,6 +1,7 @@
 import process from "node:process";
 import { log } from "#app/ui/log.js";
 import { colors } from "#app/ui/colors.js";
+import { composerCover } from "./composerCover.js";
 
 function getModifier() {
   return process.platform === "darwin" ? "Meta" : "Control";
@@ -133,6 +134,16 @@ export async function clearAndType(page, inputBoxLocator, text, options = {}) {
   const modifier = getModifier();
 
   await safeFocus(inputBoxLocator);
+
+  // A dialog over the composer swallows every click and key press, and the turn
+  // used to fail as "the composer holds 1 of N characters". Say what is in the way.
+  // See composerCover.js.
+  const cover = await composerCover(inputBoxLocator);
+  if (cover) {
+    throw new Error(
+      `Failed to submit prompt: ${cover}. Someone has to deal with it in the browser; typing cannot reach the composer.`,
+    );
+  }
 
   let cleared = false;
   try {
