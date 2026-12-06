@@ -12,8 +12,13 @@ const MEASURED_1095 =
   "</div></bard-multi-action-snack-bar></mat-snack-bar-container>";
 
 test("the snackbar selector names the element the 1095 toast is drawn in", () => {
-  const tags = GEMINI_SNACKBAR.split(",").map((s) => s.trim()).filter((s) => /^[a-z-]+$/.test(s));
-  assert.ok(tags.some((t) => MEASURED_1095.includes(`<${t} `)), GEMINI_SNACKBAR);
+  const tags = GEMINI_SNACKBAR.split(",")
+    .map((s) => s.trim())
+    .filter((s) => /^[a-z-]+$/.test(s));
+  assert.ok(
+    tags.some((t) => MEASURED_1095.includes(`<${t} `)),
+    GEMINI_SNACKBAR,
+  );
 });
 
 test("the older simple snackbar is still matched", () => {

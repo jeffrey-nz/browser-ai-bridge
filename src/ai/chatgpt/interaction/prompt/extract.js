@@ -23,68 +23,72 @@ async function extractMarkdownPreservingCode(page, assistantMessage) {
   // every line of ChatGPT-rendered code; pure textContent drops paragraph
   // breaks. This hybrid keeps both.
   const result = await assistantMessage
-    .evaluate((el) => {
-      if (!el) return "";
-      let out = "";
-      const blockTags = new Set([
-        "p",
-        "div",
-        "li",
-        "h1",
-        "h2",
-        "h3",
-        "h4",
-        "h5",
-        "h6",
-        "blockquote",
-        "ol",
-        "ul",
-        "table",
-        "tr",
-        "br",
-        "hr",
-      ]);
-      const walk = (node) => {
-        if (node.nodeType === Node.TEXT_NODE) {
-          out += node.nodeValue || "";
-          return;
-        }
-        if (node.nodeType !== Node.ELEMENT_NODE) return;
-        const tag = node.tagName?.toLowerCase();
-        // <pre> → use innerText. CSS `white-space: pre` on <pre> tells the browser
-        // to preserve whitespace in the rendered text, so innerText (which respects
-        // CSS) returns the indented source — whereas textContent (which ignores CSS)
-        // returns whitespace-collapsed garbage for ChatGPT's syntax-highlighted code.
-        //
-        // We do NOT wrap with triple-backtick fences here. The downstream parser
-        // captures everything between <<<FILE:>>> and <<<END FILE>>> as raw file
-        // content; any inserted fences would end up written to disk and break the
-        // resulting source file.
-        if (tag === "pre") {
-          const codeEl = node.querySelector("code") || node;
-          const raw = codeEl.innerText || codeEl.textContent || "";
-          if (out && !out.endsWith("\n")) out += "\n";
-          out += raw + (raw.endsWith("\n") ? "" : "\n");
-          return;
-        }
-        // <br> → explicit newline
-        if (tag === "br") {
-          out += "\n";
-          return;
-        }
-        // Inline <code> → preserve text without code-fence wrapping
-        if (tag === "code") {
-          out += node.textContent || "";
-          return;
-        }
-        const isBlock = blockTags.has(tag);
-        if (isBlock && out && !out.endsWith("\n")) out += "\n";
-        for (const child of node.childNodes) walk(child);
-        if (isBlock && !out.endsWith("\n")) out += "\n";
-      };
-      walk(el);
-      return out;
-    }, undefined, { timeout: 3000 })
+    .evaluate(
+      (el) => {
+        if (!el) return "";
+        let out = "";
+        const blockTags = new Set([
+          "p",
+          "div",
+          "li",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "h5",
+          "h6",
+          "blockquote",
+          "ol",
+          "ul",
+          "table",
+          "tr",
+          "br",
+          "hr",
+        ]);
+        const walk = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            out += node.nodeValue || "";
+            return;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          const tag = node.tagName?.toLowerCase();
+          // <pre> → use innerText. CSS `white-space: pre` on <pre> tells the browser
+          // to preserve whitespace in the rendered text, so innerText (which respects
+          // CSS) returns the indented source — whereas textContent (which ignores CSS)
+          // returns whitespace-collapsed garbage for ChatGPT's syntax-highlighted code.
+          //
+          // We do NOT wrap with triple-backtick fences here. The downstream parser
+          // captures everything between <<<FILE:>>> and <<<END FILE>>> as raw file
+          // content; any inserted fences would end up written to disk and break the
+          // resulting source file.
+          if (tag === "pre") {
+            const codeEl = node.querySelector("code") || node;
+            const raw = codeEl.innerText || codeEl.textContent || "";
+            if (out && !out.endsWith("\n")) out += "\n";
+            out += raw + (raw.endsWith("\n") ? "" : "\n");
+            return;
+          }
+          // <br> → explicit newline
+          if (tag === "br") {
+            out += "\n";
+            return;
+          }
+          // Inline <code> → preserve text without code-fence wrapping
+          if (tag === "code") {
+            out += node.textContent || "";
+            return;
+          }
+          const isBlock = blockTags.has(tag);
+          if (isBlock && out && !out.endsWith("\n")) out += "\n";
+          for (const child of node.childNodes) walk(child);
+          if (isBlock && !out.endsWith("\n")) out += "\n";
+        };
+        walk(el);
+        return out;
+      },
+      undefined,
+      { timeout: 3000 },
+    )
     .catch(() => "");
   return (result || "").trim();
 }
@@ -172,14 +176,18 @@ function restoreDunders(text) {
 export function unescapeCopiedMarkdown(text) {
   if (!text || text.includes("```")) return text;
   const lines = text.split("\n");
-  const hardBreaks = lines.slice(0, -1).filter((l) => /\\[ \t]*\r?$/.test(l)).length;
+  const hardBreaks = lines
+    .slice(0, -1)
+    .filter((l) => /\\[ \t]*\r?$/.test(l)).length;
   const marked =
     /&#(?:x[0-9a-f]+|[0-9]+);/i.test(text) ||
     (lines.length >= 3 && hardBreaks >= 0.8 * (lines.length - 1));
   if (!marked) return text;
   return text
     .replace(/\\[ \t]*\r?\n/g, "\n")
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
+      String.fromCodePoint(parseInt(h, 16)),
+    )
     .replace(/&#([0-9]+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)));
 }
 
@@ -321,10 +329,15 @@ export async function extractChatGptResponse(page) {
     if (repliesInTurn === 1) {
       const copyText = await extractViaCopyButton(page, lastTurn);
       if (copyText && copyText.length > 10)
-        return restoreDunders(cleanAiResponse(unescapeCopiedMarkdown(copyText)));
+        return restoreDunders(
+          cleanAiResponse(unescapeCopiedMarkdown(copyText)),
+        );
     }
 
-    const codeAwareText = await extractMarkdownPreservingCode(page, lastAssistant);
+    const codeAwareText = await extractMarkdownPreservingCode(
+      page,
+      lastAssistant,
+    );
     if (codeAwareText) return cleanAiResponse(codeAwareText);
 
     const rawText = await lastAssistant

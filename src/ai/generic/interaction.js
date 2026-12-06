@@ -202,7 +202,9 @@ export function makeInteraction(spec) {
             .filter(
               (n) => !nodes.some((other) => other !== n && other.contains(n)),
             )
-            .filter((n) => !(opts && opts.newOnly) || !n.hasAttribute(opts.attr))
+            .filter(
+              (n) => !(opts && opts.newOnly) || !n.hasAttribute(opts.attr),
+            )
             .map((n) => n.innerText || ""),
         { attr: BEFORE_SEND, newOnly },
       )
@@ -270,7 +272,9 @@ export function makeInteraction(spec) {
     //   a send that will not land, a poll that never settles) and wants the same answer:
     //   stop asking this provider for now. captchaGate also calls the owner to it when
     //   SOLVE_CAPTCHAS=owner (src/session/CaptchaHandoff.js). ]]
-    const captcha = await captchaGate(page, spec.id, spec.name).catch(() => null);
+    const captcha = await captchaGate(page, spec.id, spec.name).catch(
+      () => null,
+    );
     if (captcha) return captcha;
     //[[ A quota page can say so in its ADDRESS and nowhere in its text: kimi.ai's
     //   /membership/pricing?from=reason_quota_exceeded_chat is a pricing table. The
@@ -485,21 +489,31 @@ export function makeInteraction(spec) {
         btn = first.locator(clear.remove);
       }
       if ((await btn.count()) === 0) {
-        logger.warn(`[${spec.name}] a stale attachment has no remove control; ${await thumbs.count()} left`);
+        logger.warn(
+          `[${spec.name}] a stale attachment has no remove control; ${await thumbs.count()} left`,
+        );
         break;
       }
-      await btn.first().click({ force: true, timeout: 2000 }).catch(() => {});
+      await btn
+        .first()
+        .click({ force: true, timeout: 2000 })
+        .catch(() => {});
       removed++;
       await page.waitForTimeout(150);
     }
-    if (removed) logger.info(`[${spec.name}] removed ${removed} stale attachment(s) from the composer`);
+    if (removed)
+      logger.info(
+        `[${spec.name}] removed ${removed} stale attachment(s) from the composer`,
+      );
     return removed;
   }
 
   async function sendPromptWithFile(page, filePath, text, label = "Visual QA") {
     logger.info(`[${spec.name}] Uploading ${filePath}`);
     await clearStaleAttachments(page).catch((err) =>
-      logger.warn(`[${spec.name}] clearing stale attachments failed: ${err.message}`),
+      logger.warn(
+        `[${spec.name}] clearing stale attachments failed: ${err.message}`,
+      ),
     );
     let imageAttached = false;
     let imageAttachedCause;

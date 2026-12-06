@@ -5,7 +5,11 @@
 //   own urlMatch could not recognise the tab it had just opened. Six copilot.com tabs
 //   piled up in one morning against a cap of three sessions. Matched on the HOST, so a
 //   page that merely mentions copilot.com in its query string is not taken for one. ]]
-const COPILOT_HOSTS = new Set(["copilot.microsoft.com", "copilot.com", "www.copilot.com"]);
+const COPILOT_HOSTS = new Set([
+  "copilot.microsoft.com",
+  "copilot.com",
+  "www.copilot.com",
+]);
 
 export function isCopilotUrl(url) {
   const u = (url || "").toLowerCase();
@@ -16,7 +20,10 @@ export function isCopilotUrl(url) {
     return false;
   }
   if (COPILOT_HOSTS.has(host)) return true;
-  return (host === "bing.com" || host === "www.bing.com") && new URL(u).pathname.startsWith("/chat");
+  return (
+    (host === "bing.com" || host === "www.bing.com") &&
+    new URL(u).pathname.startsWith("/chat")
+  );
 }
 
 export function isCopilot365Url(url) {

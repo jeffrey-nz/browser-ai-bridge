@@ -28,7 +28,11 @@ import { CHATGPT_DOM } from "../../locators.js";
  * @param {string[]} baselineIds  assistant message ids present before the send
  * @param {number} baselineCount  assistant element count before the send
  */
-export async function readChatGptDom(page, baselineIds = [], baselineCount = 0) {
+export async function readChatGptDom(
+  page,
+  baselineIds = [],
+  baselineCount = 0,
+) {
   return page.evaluate(
     ({ dom, baselineIds, baselineCount }) => {
       const first = (list, root = document) => {
@@ -38,7 +42,11 @@ export async function readChatGptDom(page, baselineIds = [], baselineCount = 0) 
         }
         return { sel: null, els: [] };
       };
-      const visible = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+      const visible = (el) =>
+        !!(
+          el &&
+          (el.offsetWidth || el.offsetHeight || el.getClientRects().length)
+        );
       const idOf = (el) => {
         const w = el.closest("[data-chatgpt-selection-message-id]");
         if (w) return w.getAttribute("data-chatgpt-selection-message-id");
@@ -52,30 +60,47 @@ export async function readChatGptDom(page, baselineIds = [], baselineCount = 0) 
       const assistant = first(dom.assistant);
       const stop = first(dom.stop);
       const seen = new Set(baselineIds);
-      const replies = assistant.els.map((el) => ({ el, id: idOf(el), text: el.innerText || "" }));
+      const replies = assistant.els.map((el) => ({
+        el,
+        id: idOf(el),
+        text: el.innerText || "",
+      }));
       const withIds = replies.some((r) => r.id);
       let fresh = withIds
         ? replies.filter((r) => r.id && !seen.has(r.id))
-        : replies.length > baselineCount ? replies.slice(baselineCount) : [];
-      const newest = [...fresh].reverse().find((r) => r.text.trim()) || fresh[fresh.length - 1] || null;
+        : replies.length > baselineCount
+          ? replies.slice(baselineCount)
+          : [];
+      const newest =
+        [...fresh].reverse().find((r) => r.text.trim()) ||
+        fresh[fresh.length - 1] ||
+        null;
       const turnOf = newest ? newest.el.closest(dom.turn.join(", ")) : null;
       const lastTurn = turnOf || turn.els[turn.els.length - 1] || null;
       const status = [...document.querySelectorAll('[role="status"]')]
         .map((s) => (s.textContent || "").trim())
         .filter(Boolean);
       return {
-        matched: { turn: turn.sel, user: user.sel, assistant: assistant.sel, stop: stop.sel },
+        matched: {
+          turn: turn.sel,
+          user: user.sel,
+          assistant: assistant.sel,
+          stop: stop.sel,
+        },
         turnCount: turn.els.length,
         userCount: user.els.length,
         assistantCount: assistant.els.length,
         assistantIds: replies.map((r) => r.id).filter(Boolean),
         newReply: !!newest,
         newReplyId: newest ? newest.id : null,
-        turnState: lastTurn ? lastTurn.getAttribute("data-talvt-turn-state") : null,
+        turnState: lastTurn
+          ? lastTurn.getAttribute("data-talvt-turn-state")
+          : null,
         stopVisible: stop.els.some(visible),
         lastAssistantText: newest ? newest.text : "",
         responseComplete: status.some((s) => /response complete/i.test(s)),
-        conversationId: (location.pathname.match(/\/c\/([0-9a-f-]{8,})/i) || [])[1] || null,
+        conversationId:
+          (location.pathname.match(/\/c\/([0-9a-f-]{8,})/i) || [])[1] || null,
       };
     },
     { dom: CHATGPT_DOM, baselineIds, baselineCount },
@@ -101,10 +126,21 @@ export async function readChatGptConversationApi(page) {
       const id = (location.pathname.match(/\/c\/([0-9a-f-]{8,})/i) || [])[1];
       if (!id) return { ok: false, why: "no conversation id in the URL yet" };
       const timed = (p, ms) =>
-        Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+        Promise.race([
+          p,
+          new Promise((_, rej) =>
+            setTimeout(() => rej(new Error("timeout")), ms),
+          ),
+        ]);
       try {
-        const s = await timed(fetch("/api/auth/session", { credentials: "include" }).then((r) => r.json()), 2500);
-        if (!s?.accessToken) return { ok: false, why: "no access token from /api/auth/session" };
+        const s = await timed(
+          fetch("/api/auth/session", { credentials: "include" }).then((r) =>
+            r.json(),
+          ),
+          2500,
+        );
+        if (!s?.accessToken)
+          return { ok: false, why: "no access token from /api/auth/session" };
         const r = await timed(
           fetch(`/backend-api/conversation/${id}`, {
             credentials: "include",
@@ -123,7 +159,9 @@ export async function readChatGptConversationApi(page) {
             (ct === "text" || ct === "multimodal_text") &&
             (!m.recipient || m.recipient === "all")
           ) {
-            const text = (m.content.parts || []).filter((p) => typeof p === "string").join("\n");
+            const text = (m.content.parts || [])
+              .filter((p) => typeof p === "string")
+              .join("\n");
             return { ok: true, id: m.id, status: m.status || null, text };
           }
           if (m?.author?.role === "user") break; // nothing newer than the last user turn
@@ -164,7 +202,9 @@ export const STABLE_FORCE_DONE = 20; // settled this long even with Stop lingeri
 export function decideChatGptPoll(st, snap, api, now) {
   const b = st.baseline;
   const newAssistant =
-    snap.newReply !== undefined ? snap.newReply : snap.assistantCount > b.assistantCount;
+    snap.newReply !== undefined
+      ? snap.newReply
+      : snap.assistantCount > b.assistantCount;
   const text = newAssistant ? snap.lastAssistantText || "" : "";
 
   if (text.length > 0 && text.length === st.lastLen) st.stable++;
@@ -172,8 +212,13 @@ export function decideChatGptPoll(st, snap, api, now) {
   st.lastLen = text.length;
 
   if (newAssistant && text.trim()) {
-    if (snap.turnState === "complete" && st.stable >= 2) return { done: true, source: "dom" };
-    if (!snap.stopVisible && snap.turnState !== "in_progress" && st.stable >= STABLE_DONE)
+    if (snap.turnState === "complete" && st.stable >= 2)
+      return { done: true, source: "dom" };
+    if (
+      !snap.stopVisible &&
+      snap.turnState !== "in_progress" &&
+      st.stable >= STABLE_DONE
+    )
       return { done: true, source: "dom" };
     if (st.stable >= STABLE_FORCE_DONE) return { done: true, source: "dom" };
   }
@@ -191,16 +236,28 @@ export function decideChatGptPoll(st, snap, api, now) {
   const elapsed = now - st.sentAt;
   if (!apiNew && !newAssistant) {
     const sawTurn =
-      snap.userCount > b.userCount || snap.turnCount > b.turnCount || snap.stopVisible;
+      snap.userCount > b.userCount ||
+      snap.turnCount > b.turnCount ||
+      snap.stopVisible;
     if (elapsed > DOM_GRACE_MS && !sawTurn && !snap.conversationId)
       return { domChanged: "user turn" };
-    if (elapsed > ASSISTANT_GRACE_MS && !snap.stopVisible && snap.turnState !== "in_progress")
+    if (
+      elapsed > ASSISTANT_GRACE_MS &&
+      !snap.stopVisible &&
+      snap.turnState !== "in_progress"
+    )
       return { domChanged: "assistant reply" };
   }
   // A reply element that never gets text while nothing is generating: the
   // element matched, the text inside it moved.
-  if (!apiNew && newAssistant && !text.trim() && elapsed > ASSISTANT_GRACE_MS &&
-      !snap.stopVisible && snap.turnState !== "in_progress")
+  if (
+    !apiNew &&
+    newAssistant &&
+    !text.trim() &&
+    elapsed > ASSISTANT_GRACE_MS &&
+    !snap.stopVisible &&
+    snap.turnState !== "in_progress"
+  )
     return { domChanged: "assistant reply text" };
   return { done: false };
 }

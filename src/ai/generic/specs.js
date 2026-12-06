@@ -246,7 +246,8 @@ export const GENERIC_SPECS = {
       inputBox: "textarea#chat-input",
       //[[ 2026-12-05: the class went; the button is now #send-message-button,
       //   aria-label "Send Message". The class stays last for a rollback. ]]
-      sendBtn: "#send-message-button, button[aria-label='Send Message' i], button.sendMessageButton",
+      sendBtn:
+        "#send-message-button, button[aria-label='Send Message' i], button.sendMessageButton",
       stopBtn: "button[class*='stop' i]",
       responseBlock: "[class*='markdown' i], [class*='prose' i]",
       doneSignal: null,
@@ -356,7 +357,8 @@ export const GENERIC_SPECS = {
     //[[ 2026-12-05: signed in, Mistral opens each answer with its reasoning line,
     //   "Thought for 1s", inside the same message group, so PONG came back as
     //   "Thought for 1s PONG". ]]
-    stripPrefix: /^\s*Thought for (?:a few |\d+\s*)?(?:s|sec(?:ond)?s?|min(?:ute)?s?)\b\s*/i,
+    stripPrefix:
+      /^\s*Thought for (?:a few |\d+\s*)?(?:s|sec(?:ond)?s?|min(?:ute)?s?)\b\s*/i,
     stripSuffix: /\s*\d{1,2}:\d{2}\s*(?:am|pm)\b[\s\S]*$/i,
   },
 
@@ -429,7 +431,8 @@ export const GENERIC_SPECS = {
       newChatBtn: "[data-testid='hatch-new-chat-does-not-exist']",
       inputBox: "textarea[aria-label='Message']",
       sendBtn: "button[aria-label='Send']",
-      stopBtn: "[data-testid='hatch-composer-stop-button'], button[aria-label='Stop']",
+      stopBtn:
+        "[data-testid='hatch-composer-stop-button'], button[aria-label='Stop']",
       responseBlock: "[data-hatch-assistant-message-body='true']",
       doneSignal: null,
     },

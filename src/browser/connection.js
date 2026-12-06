@@ -39,7 +39,9 @@ export async function connectToBrowser(retries = 15) {
     if (await chromeAnswers(url)) {
       for (let i = 0; i < retries; i++) {
         try {
-          const browser = await chromium.connectOverCDP(url, { timeout: 30000 });
+          const browser = await chromium.connectOverCDP(url, {
+            timeout: 30000,
+          });
           return await finalizeConnection(browser);
         } catch (err) {
           lastErr = err;

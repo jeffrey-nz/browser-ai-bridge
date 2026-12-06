@@ -15,15 +15,24 @@ test("the notices a full conversation shows are recognised", () => {
   ]) {
     assert.ok(CONTEXT_FULL_RE.test(s), s);
   }
-  assert.ok(!CONTEXT_FULL_RE.test("Directions and Transport: 100 words collected"));
+  assert.ok(
+    !CONTEXT_FULL_RE.test("Directions and Transport: 100 words collected"),
+  );
 });
 
 test("detectContextFull answers from the page and tolerates a broken one", async () => {
   const notice = "Context window full Start a new chat";
-  assert.equal(await detectContextFull({ evaluate: async () => notice }), notice);
+  assert.equal(
+    await detectContextFull({ evaluate: async () => notice }),
+    notice,
+  );
   assert.equal(await detectContextFull({ evaluate: async () => null }), null);
   assert.equal(
-    await detectContextFull({ evaluate: async () => { throw new Error("detached"); } }),
+    await detectContextFull({
+      evaluate: async () => {
+        throw new Error("detached");
+      },
+    }),
     null,
   );
   assert.equal(await detectContextFull(null), null);
@@ -40,16 +49,21 @@ test("a full conversation is returned as needsRotation, never sent into", async 
   const page = {
     //   Guest check and the notice both read the page through evaluate; the
     //   notice is the only string answer, the guest check sees none.
-    evaluate: async (fn, arg) => (typeof arg === "string" ? "Context window full" : false),
+    evaluate: async (fn, arg) =>
+      typeof arg === "string" ? "Context window full" : false,
     url: () => "https://chatgpt.com/c/abc",
     waitForTimeout: async () => {},
-    locator: () => ({ first: () => ({ isVisible: async () => false, count: async () => 0 }) }),
+    locator: () => ({
+      first: () => ({ isVisible: async () => false, count: async () => 0 }),
+    }),
     $: async () => null,
     $$: async () => [],
   };
   const res = await runPromptWorkflow(page, "hello", "Test", {
     providerName: "ChatGPT",
-    injectText: async () => { injected = true; },
+    injectText: async () => {
+      injected = true;
+    },
     clickSend: async () => {},
     waitForCompletion: async () => true,
     extractResponse: async () => "answer",
