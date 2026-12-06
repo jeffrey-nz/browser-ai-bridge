@@ -104,6 +104,29 @@ warm browser tabs per provider (capped by the tab janitor below). Sessions are:
 
 Stalls are detected via `markActive` / `markInactive` in `stalls.js`.
 
+### Cooldowns — `src/session/CooldownManager.js`
+
+One store, keyed by **lane** (`provider` or `provider:mode`; `cooldownKey()`), read
+by every gate (`validation.js`, `askOne.js`, `tiers.js`'s `skipTier`, the executor's
+back-off, `/api/ping`). Three rules, each with the measurement that produced it in
+the file's own comments:
+
+- a span the provider **states** is honoured exactly (`usageLimit.js`, `timedHold.js`,
+  the suspension notice); one it does **not** state escalates 5 → 10 → 20 → 40 → 60 min
+  per limit met since the lane last answered (`noteLimit`), and the first delivered
+  answer resets it (`noteAnswered`, called at the executor's success return);
+- a caller's verdict that an answer was **unusable** (`POST /api/providers/:id/outcome`
+  → `noteOutcome`) is a strike; three in a row bench the lane 10 min, doubling each
+  repeat. The bridge delivering an answer never clears strikes — only a caller's
+  `usable: true` does, or the strikes could never reach three;
+- the whole state is **persisted** after every change (`COOLDOWN_STATE_FILE`, default
+  `~/.browser-ai-bridge/cooldowns.json`, atomic write) and restored at start-up,
+  dropping anything older than two hours. Under `NODE_ENV=test` nothing is written
+  unless a test names a file; tests build their own `new CooldownManager({ file, now })`.
+
+`check()` stays tri-state (`null` for a provider outside `WRITABLE_PROVIDERS`), and
+`state()` extends it with streak, strikes and benches under the same rule.
+
 ### Tab management — `src/session/TabJanitor.js`
 
 One provider tab is the design; the janitor ENFORCES a small, predictable set,

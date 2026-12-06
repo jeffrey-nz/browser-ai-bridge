@@ -55,6 +55,12 @@ at `MAX_TABS_PER_PROVIDER`, default 3). When you send a prompt, the server types
 it into the right tab, waits for the AI to finish generating, and returns the
 full response text.
 
+A provider that rate-limits is held off per model lane, for the span it states
+or an escalating guess when it states none, and the cooldowns survive a restart.
+Tell the bridge when an answer was unusable (`POST /api/providers/:id/outcome`)
+and it benches a lane that keeps doing that — see
+[API.md](API.md#provider-cooldowns).
+
 ## Requirements
 
 - **Node.js** >= 20

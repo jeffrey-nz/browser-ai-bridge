@@ -9,6 +9,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Cooldowns remember.** `CooldownManager` writes every lane's cooldown, its
+  reason, the limit streak, strikes and benches to a small JSON file after each
+  change (`~/.browser-ai-bridge/cooldowns.json`; `COOLDOWN_STATE_FILE` names
+  another, `none` disables it) and reads it back at start-up, so a restart no
+  longer resets a provider known to be out for the afternoon to a five-minute
+  guess. A memory older than two hours is dropped on restore; a corrupt or
+  unwritable file is logged once and never stops the bridge. Nothing is written
+  under `NODE_ENV=test` unless a test names a file.
+- **A rate limit that states no span escalates** instead of recording nothing:
+  5 → 10 → 20 → 40 → 60 minutes, one step per limit met since the lane last
+  answered, reset by the first answer. A span the provider states still wins and
+  clears the streak. Measured cost of the gap, on a client that filled it with a
+  flat five minutes: chatgpt re-probed 58 times inside one 295-minute run.
+- **`POST /api/providers/:id/outcome`** `{ usable, reason?, mode? }`: a caller's
+  verdict on an answer, the one judgement the bridge cannot make itself. Three
+  unusable answers in a row bench the lane for 10 minutes, twice as long each
+  time it happens again (cap 2 h); one usable answer resets it. Callers on one
+  bridge now share one bench, and `/api/ping` shows it.
+- `GET /api/providers/cooldowns` (every lane, mode lanes included) and
+  `DELETE /api/providers/:id/cooldown[?mode=]` (lift it and forget the history).
+  The JS client gained `reportOutcome()`, `cooldowns()` and `clearCooldown()`.
+- `/api/ping`'s `providers.<id>` carries `cooldownReason`, `limitStreak`,
+  `strikes` and `benches`, with the same tri-state as `cooldown`.
+
+### Changed
+
+- A session that cannot be created because the provider is throttled (ChatGPT's
+  "Too many requests" is met while the fresh chat opens, so it arrives as a
+  thrown error, never as a rate-limited turn) answers **`429`** with
+  `rateLimited: true` and `retryAfter`, records the cooldown on the lane, and is
+  skipped by the tier chain — instead of a `500` that recorded nothing. Other
+  creation failures are the `500` they were.
+
 - `muse`: Meta's Muse (muse.ai) as a generic provider, **provisional**. Its
   account is a Meta Account; signing in from the bridge's Chrome stopped at a
   reCAPTCHA, so the signed-in chat page has not been read and its chat
