@@ -2,6 +2,24 @@
 
 A local REST API server that automates real browser sessions to interact with AI web interfaces. No API keys required — it logs into AI services as a normal user would and drives them programmatically via [Playwright](https://playwright.dev/) over the Chrome DevTools Protocol (CDP).
 
+## Quick start
+
+```bash
+git clone https://github.com/jeffrey-nz/browser-ai-bridge.git && cd browser-ai-bridge
+npm install && cp .env.example .env
+npm start          # opens Chrome: sign in to the AI sites you want, once
+```
+
+Then, from anything that can make an HTTP request:
+
+```bash
+curl -X POST http://localhost:3333/api/ask -H "Content-Type: application/json" \
+  -d '{ "provider": "gemini", "prompt": "Explain recursion in one sentence." }'
+```
+
+The sign-ins live in the bridge's own Chrome profile, so you do this once.
+[First-run setup](#first-run-setup) has the details and [API.md](API.md) the full API.
+
 ## Supported providers
 
 | Provider          | ID           | Prompt limit (chars) |
@@ -19,9 +37,9 @@ A local REST API server that automates real browser sessions to interact with AI
 | Meta Muse         | `muse`       | 100,000              |
 
 The last six share one spec-driven implementation (`src/ai/generic/specs.js`).
-Muse is **provisional**: its account (a Meta Account) stopped at a reCAPTCHA
-before its chat page could be read, so its chat selectors are unverified and no
-default list names it. See its entry in `specs.js`.
+Muse's selectors were read off its signed-in page on 2026-12-05. It has no
+"new chat" (it is one continuing conversation), so every prompt must carry its
+own context; see its entry in `specs.js`.
 Set `BROWSER_AI_PROVIDERS=chatgpt,gemini` to start only some of them.
 
 ## How it works
@@ -45,19 +63,7 @@ full response text.
 
 ## Installation
 
-### npm (recommended)
-
-```bash
-npm install browser-ai-bridge
-```
-
-Run directly without installing:
-
-```bash
-npx browser-ai-bridge
-```
-
-### From source
+### From source (recommended)
 
 ```bash
 git clone https://github.com/jeffrey-nz/browser-ai-bridge.git
@@ -65,6 +71,16 @@ cd browser-ai-bridge
 npm install
 cp .env.example .env
 ```
+
+### npm
+
+```bash
+npm install browser-ai-bridge
+npx browser-ai-bridge
+```
+
+The npm package lags behind this repository (it was last published as 1.0.0), so
+install from source for the current providers and fixes.
 
 ## Configuration
 
