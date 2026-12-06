@@ -103,14 +103,16 @@ export async function askOne(providerId, prompt, requestId, opts = {}) {
     };
   }
 
-  const { session, autoCreated, error, status } = await resolveSession(
-    null,
-    providerId,
-    mode,
-  );
+  const { session, autoCreated, error, status, retryAfter } =
+    await resolveSession(null, providerId, mode);
   if (error) {
     logger.warn(`[AskAll] ${providerId} unavailable: ${error} (${status})`);
-    return { provider: providerId, answered: false, reason: error };
+    return {
+      provider: providerId,
+      answered: false,
+      reason: error,
+      ...(retryAfter ? { retryAfter } : {}),
+    };
   }
 
   const pLimit = validatePromptLimit(session, prompt);

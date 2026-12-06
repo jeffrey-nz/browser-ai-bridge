@@ -234,15 +234,20 @@ async function runAskTurn(
     //   ran out threw away two working models. Measured 2026-09-24 — with gemini
     //   on cooldown, asking for mode "pro" and mode "thinking" were both refused
     //   in 0s, though neither had been throttled. ]]
-    if (
-      Number.isFinite(response.cooldownSeconds) &&
-      response.cooldownSeconds > 0
-    ) {
-      cooldownManager.trigger(
-        cooldownKey(session.providerId, session.mode),
-        response.cooldownSeconds,
-        response.limitNotice || response.reason,
-      );
+    //   A limit that states no span is recorded too, escalating one step per
+    //   limit met since the lane last answered (CooldownManager.noteLimit): the
+    //   client-side flat five minutes it replaces re-probed chatgpt 58 times in
+    //   one run. A suspension already recorded its own stated end; a signed-out
+    //   account is not a limit.
+    if (!response.signedOut && !response.suspended) {
+      cooldownManager.noteLimit(cooldownKey(session.providerId, session.mode), {
+        seconds:
+          Number.isFinite(response.cooldownSeconds) &&
+          response.cooldownSeconds > 0
+            ? response.cooldownSeconds
+            : null,
+        reason: response.limitNotice || response.reason,
+      });
     }
     //[[ YIELD RATHER THAN SLEEP, when somebody else can answer.
     //
@@ -412,6 +417,12 @@ async function runAskTurn(
     requestId,
     turnIndex,
   });
+
+  // It answered: whatever limit the lane was under has lifted, so the
+  // escalation restarts from its base (and a span that was only our guess is
+  // lifted now). Whether the answer is USABLE is the caller's verdict —
+  // POST /api/providers/:id/outcome — and is not touched here.
+  cooldownManager.noteAnswered(cooldownKey(session.providerId, session.mode));
 
   return {
     response: responseText,

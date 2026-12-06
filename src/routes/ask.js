@@ -93,7 +93,7 @@ router.post("/", async (req, res, next) => {
       }
     }
 
-    const { session, autoCreated, error, status, retryAfter } =
+    const { session, autoCreated, error, status, retryAfter, rateLimited } =
       await resolveSession(sessionId, candidate, mode);
     if (error) {
       if (autoCreated && session) await cleanupAutoSession(true, session);
@@ -107,7 +107,10 @@ router.post("/", async (req, res, next) => {
         res,
         status,
         error,
-        retryAfter ? { retryAfter } : {},
+        {
+          ...(retryAfter ? { retryAfter } : {}),
+          ...(rateLimited ? { rateLimited: true } : {}),
+        },
         requestId,
       );
     }

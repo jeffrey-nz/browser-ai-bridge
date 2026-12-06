@@ -100,7 +100,11 @@ state, so it is cheap to poll.
       "awaitingOperator": 0,
       "idle": 0,
       "cooldown": false,
-      "cooldownSeconds": 0
+      "cooldownSeconds": 0,
+      "cooldownReason": null,
+      "limitStreak": 0,
+      "strikes": 0,
+      "benches": 0
     }
   },
   "mem": { "heapUsedMB": 48, "heapTotalMB": 64, "rssMB": 180 }
@@ -116,7 +120,10 @@ state, so it is cheap to poll.
 | `longRunningSessions`       | Sessions mid-turn for longer than `longRunningThresholdMs` (default 120000, `LONG_RUNNING_THRESHOLD_MS`). The "is anything stuck?" signal for unattended callers.                                                                                                                           |
 | `attachedPages`             | Registered sessions whose browser page is still open. Far below `sessions` means pages died under the bridge. Only informative until dead sessions are garbage-collected (`GC_INTERVAL_MS`, 5 min).                                                                                         |
 | `lastUnexpectedPageCloseAt` | ISO timestamp of the last time a registered session's page was found closed without the bridge closing it, else `null`. Unlike `attachedPages`, it survives the dead session being pruned, and resets when any session is next created successfully (pool hit or cold boot).                |
-| `providers.<id>.cooldown`   | `true` while that provider's default lane is on cooldown (`cooldownSeconds` remaining), `false` when clear. `null` means the provider has no cooldown writer at all (see `WRITABLE_PROVIDERS` in `src/session/CooldownManager.js`); today every provider has one. Mode lanes aren't listed. |
+| `providers.<id>.cooldown`   | `true` while that provider's default lane is on cooldown (`cooldownSeconds` remaining), `false` when clear. `null` means the provider has no cooldown writer at all (see `WRITABLE_PROVIDERS` in `src/session/CooldownManager.js`); today every provider has one. Mode lanes aren't listed here — see [`GET /api/providers/cooldowns`](#provider-cooldowns). |
+| `providers.<id>.cooldownReason` | Why, when known: the provider's own notice, `no span stated; limit #2, …`, or `3 unusable answers in a row (…) — bench #1`. `null` when clear. |
+| `providers.<id>.limitStreak` | Rate limits met with no stated span since the lane last answered; the next one holds it off for 5 × 2^streak minutes (cap 60). |
+| `providers.<id>.strikes`, `benches` | Consecutive unusable answers reported by callers ([outcome](#provider-cooldowns)), and how many times that has benched the lane. All four share `cooldown`'s tri-state: `null` where it is `null`. |
 
 **Response — starting up (`503`)**
 
@@ -363,7 +370,7 @@ If the turn got stuck and was escaped by self-heal, the reply is
 | `400`  | `Missing prompt`, `Missing provider or sessionId`, `Unknown provider specified: …`                                                                |                                                                  |
 | `409`  | `Session is busy processing another prompt`                                                                                                       | `retryAfter: 0.5`                                                |
 | `413`  | `Prompt exceeds provider character limit of N`                                                                                                    | `max`                                                            |
-| `429`  | The requested provider/mode is on cooldown and there is no fallback tier. The message says how long, and why when known.                          | `retryAfter`                                                     |
+| `429`  | The requested provider/mode is on cooldown and there is no fallback tier, or the provider throttled the fresh chat (`Failed to create session: … Too many requests`). The message says how long, and why when known. | `retryAfter`, `rateLimited` (creation only)                      |
 | `500`  | `Failed to create session: …`, or any other turn failure                                                                                          |                                                                  |
 | `503`  | The turn stalled (`error: "STALLED"`), or the provider stated its own quota window (the message names it, e.g. "grok is out of quota for 18.8h…") | `stalled`, `rateLimited`, `attempted`, `retryAfter` (quota only) |
 
@@ -381,6 +388,15 @@ See [Provider tiers](#provider-tiers--falling-through-a-rate-limit) for the
 - **Cooldowns are per lane.** A lane is `provider` or `provider:mode`, so Gemini
   running out of Fast doesn't block Pro. When the provider states how long the
   limit lasts, the cooldown lasts exactly that long.
+- **A limit that states no span escalates.** 5, 10, 20, 40 then 60 minutes, one
+  step per limit met since the lane last answered; the first answer resets it,
+  and a stated span always wins. ChatGPT's "Too many requests" states none.
+- **Cooldowns survive a restart.** Every lane's cooldown, reason, streak, strikes
+  and benches are written to `COOLDOWN_STATE_FILE` (default
+  `~/.browser-ai-bridge/cooldowns.json`) and read back at start-up; a memory
+  older than two hours is dropped.
+- **Callers can bench a lane** that answers unusably — see
+  [Provider cooldowns](#provider-cooldowns).
 - **Blocked accounts.** A suspended account is put on cooldown until the date its
   notice gives (one hour if that date can't be read). A signed-out provider is
   skipped rather than reloaded.
@@ -548,6 +564,65 @@ error instead.
 
 ---
 
+## Provider cooldowns
+
+The bridge can tell when a provider _refuses_: a rate limit, a captcha, a
+suspension. It cannot tell when a provider _answers unusably_ — invalid JSON, a
+document cut off mid-sentence, a refusal dressed as prose — because only the
+caller knows what it asked for. Report that verdict here and the bench lives
+with the rate limits, where every reader of `cooldown` already looks.
+
+### POST `/api/providers/:id/outcome`
+
+```json
+{ "usable": false, "reason": "invalid JSON", "mode": "thinking" }
+```
+
+| Field    | Required | Meaning                                                                 |
+| -------- | -------- | ----------------------------------------------------------------------- |
+| `usable` | yes      | Whether the last answer from this lane was usable.                      |
+| `reason` | no       | What was wrong, up to 200 characters; tallied into the bench's reason.  |
+| `mode`   | no       | The mode asked for, so the verdict lands on the `provider:mode` lane.   |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "provider": "qwen",
+  "lane": "qwen:thinking",
+  "usable": false,
+  "strikes": 0,
+  "benches": 1,
+  "benched": true,
+  "seconds": 600,
+  "cooldown": { "active": true, "remainingSeconds": 600, "until": 1765000000000, "reason": "3 unusable answers in a row (2 invalid JSON; 1 cut off) — bench #1; not a rate limit" }
+}
+```
+
+Three consecutive `usable: false` reports bench the lane for 10 minutes; a lane
+that comes back and is benched again waits twice as long each time (cap 2 h).
+One `usable: true` resets strikes, benches and the limit streak, and lifts a
+bench the lane is still under. The bridge delivering an answer does **not**
+reset the strikes — only a caller's verdict does, so report both verdicts.
+
+`400` for an unknown provider or a non-boolean `usable`.
+
+### GET `/api/providers/cooldowns`
+
+Every configured provider's default lane plus every mode lane seen, each with
+`active`, `remainingSeconds`, `until`, `reason`, `source` (`stated`,
+`escalation`, `bench` or `null`), `limitStreak`, `lastLimitSeconds`, `benches`,
+`strikes` and `strikeReasons`. Null throughout for a provider with no writer.
+
+### DELETE `/api/providers/:id/cooldown`
+
+Lift the lane's cooldown now and forget its streak, strikes and benches. `?mode=`
+names a mode lane. Returns `lifted` (whether one was active) and the lane's
+`cooldown` afterwards.
+
+---
+
 ## Screenshots & monitoring
 
 ### GET `/api/screenshot`
@@ -655,6 +730,7 @@ comments document the full body and response.
 | `GET /api/tabs`                                                                                           | Tab census per provider, and what the tab janitor would close.                                              |
 | `POST /api/tabs/sweep`                                                                                    | Run the tab janitor now.                                                                                    |
 | `GET /api/tabs/captchas`                                                                                  | Captcha tabs handed to the owner (`SOLVE_CAPTCHAS=owner`), and how long each has left.                      |
+| `GET /api/providers/cooldowns`, `POST /api/providers/:id/outcome`, `DELETE /api/providers/:id/cooldown`  | Every lane's cooldown state; a caller's verdict on an answer; lift one. See [Provider cooldowns](#provider-cooldowns). |
 | `GET /api/sync`                                                                                           | Server-sent events stream of `sync_event`s.                                                                 |
 | `POST /api/sessions/:id/control`                                                                          | Answer a stalled turn: `action` is `keep_waiting`, `retry`, `skip`, `manual` (needs `text`) or `self_heal`. |
 | `GET /api/sessions/:id/status`                                                                            | Whether the session exists, and its stall state.                                                            |
