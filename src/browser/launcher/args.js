@@ -50,5 +50,9 @@ export function getChromeArgs(port, userDataDir) {
     args.push("--window-position=-32000,-32000", "--window-size=1280,800");
   }
 
+  //[[ The page Chrome opens first: the bridge's dashboard (index.js sets this). A URL on
+  //   the command line becomes the first tab of the first window. ]]
+  if (process.env.BRIDGE_START_URL) args.push(process.env.BRIDGE_START_URL);
+
   return args;
 }

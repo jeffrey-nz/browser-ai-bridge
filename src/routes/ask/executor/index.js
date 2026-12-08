@@ -1,3 +1,4 @@
+import { recordTurn } from "../../../stats/turnLog.js";
 import { sessionManager } from "../../../session/index.js";
 import { logger } from "#utils/logger.js";
 import { extractAndNormalize } from "#utils/responseParser.js";
@@ -56,14 +57,32 @@ export async function executeAskTurn(
   const attachmentPaths = images.length
     ? await saveImagesToTempFiles(images)
     : [];
+  const started = Date.now();
   try {
-    return await runAskTurn(session, prompt, requestId, label, pollTimeoutMs, {
-      skipConstraint,
-      mode,
-      attachmentPaths,
-      projectDir,
-      yieldOnRateLimit,
+    const result = await runAskTurn(
+      session,
+      prompt,
+      requestId,
+      label,
+      pollTimeoutMs,
+      { skipConstraint, mode, attachmentPaths, projectDir, yieldOnRateLimit },
+    );
+    recordTurn(session.providerId, {
+      ok: true,
+      ms: Date.now() - started,
+      label,
     });
+    return result;
+  } catch (err) {
+    recordTurn(session.providerId, {
+      ok: false,
+      ms: Date.now() - started,
+      label,
+      error: String(err?.message ?? err)
+        .split("\n")[0]
+        .slice(0, 200),
+    });
+    throw err;
   } finally {
     if (attachmentPaths.length) await cleanupTempFiles(attachmentPaths);
   }

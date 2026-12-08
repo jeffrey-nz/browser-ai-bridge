@@ -161,6 +161,16 @@ They choose the key the cookies are encrypted with, and a Chrome using another k
 The bridge never kills a Chrome that answers on the debugging port, and only touches tabs it stamped,
 so a tab opened by hand to sign in is safe.
 
+## Dashboard
+
+Open `http://127.0.0.1:<port>/dashboard`. When the bridge launches Chrome itself, the dashboard is Chrome's first tab. When the bridge attaches to a Chrome that is already running, it adds a dashboard tab only if none is open. Set `DASHBOARD_TAB=0` for neither. The page refreshes every five seconds and shows:
+
+- **Machine:** free memory, swap, compressed pages (macOS), load, the bridge's Chrome (on macOS its footprint including compressed memory, not just resident size), the bridge process and tabs. Each figure turns amber or red when it is tight.
+- **AI sites:** for each provider, its last sign-in check, its recent answers and median answer time, its last turn (and error), sessions, tabs, cooldown and place in the fallback order. Each provider has an on/off switch. "Re-check sign-ins" runs `GET /api/auth`.
+- **Settings:** the fallback order (`PROVIDER_TIERS`), providers turned off, tab and pool limits, Chrome's renderer limit, timeouts and captcha handling. Each is marked **live** or **after restart**. They are saved to `~/.browser-ai-bridge/settings.json` (`BRIDGE_SETTINGS_FILE` to move it). An environment variable that is set wins over the saved value, and the page says so.
+
+A provider turned off here is skipped in every fallback chain. A request that names only that provider gets a 503 that says why, so the caller isn't answered by a different model. The data behind the page is `GET /api/dashboard`, and the settings are at `GET`/`PUT /api/dashboard/settings` (`{"changes": {"MAX_TABS_PER_PROVIDER": 2}}`).
+
 ## Usage
 
 ### Health check

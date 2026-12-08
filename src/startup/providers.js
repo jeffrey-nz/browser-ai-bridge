@@ -21,7 +21,7 @@ const GENERIC_STARTUP = Object.values(GENERIC_SPECS).map((s) => ({
   readySelector: s.locators.inputBox,
 }));
 
-const ALL_PROVIDERS = [
+export const ALL_PROVIDERS = [
   ...GENERIC_STARTUP,
   {
     id: "chatgpt",

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bridge dashboard</title>
+    <link rel="stylesheet" href="/dashboard/style.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Browser AI Bridge</h1>
+        <p id="sub" class="muted">connecting…</p>
+      </div>
+      <div class="head-right">
+        <span id="state" class="pill">…</span>
+        <span id="updated" class="muted small"></span>
+      </div>
+    </header>
+
+    <main>
+      <section id="captchas" hidden></section>
+
+      <section>
+        <h2>Machine</h2>
+        <div id="tiles" class="tiles"></div>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>AI sites</h2>
+          <button id="recheck" type="button">Re-check sign-ins</button>
+        </div>
+        <p class="muted small">
+          Sign-in state is the last check (startup, this button or GET
+          /api/auth). Answers are the last 30 turns since the bridge started.
+        </p>
+        <div class="table-wrap">
+          <table id="providers">
+            <thead>
+              <tr>
+                <th>Site</th>
+                <th>Signed in</th>
+                <th>Answers</th>
+                <th class="num">Median</th>
+                <th>Last turn</th>
+                <th class="num">Sessions</th>
+                <th class="num">Tabs</th>
+                <th>Cooldown</th>
+                <th class="num">Fallback</th>
+                <th>On</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>Settings</h2>
+          <div>
+            <span id="save-msg" class="muted small"></span>
+            <button id="save" type="button" disabled>Save changes</button>
+          </div>
+        </div>
+        <p id="settings-file" class="muted small"></p>
+        <div id="settings"></div>
+      </section>
+    </main>
+    <script src="/dashboard/app.js"></script>
+  </body>
+</html>

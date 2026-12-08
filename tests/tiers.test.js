@@ -199,3 +199,18 @@ test("anyRateLimited does not mistake a raw resolveSession error string for a ra
 test("anyRateLimited is false on an empty attempted array", () => {
   assert.equal(anyRateLimited([]), false);
 });
+
+test("a provider turned off on the dashboard is dropped from every chain", () => {
+  const before = process.env.DISABLED_PROVIDERS;
+  process.env.DISABLED_PROVIDERS = "chatgpt";
+  try {
+    assert.deepEqual(
+      resolveTiers({ providers: ["gemini", "chatgpt", "grok"] }),
+      ["gemini", "grok"],
+    );
+    assert.deepEqual(resolveTiers({ providers: ["chatgpt"] }), []);
+  } finally {
+    if (before === undefined) delete process.env.DISABLED_PROVIDERS;
+    else process.env.DISABLED_PROVIDERS = before;
+  }
+});
