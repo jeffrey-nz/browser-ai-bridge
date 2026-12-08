@@ -13,6 +13,7 @@ import { setupState } from "../setup/state.js";
 import { buildProvidersPayload } from "./health.js";
 import { lastAuthStates } from "../browser/authState.js";
 import { turnSummary } from "../stats/turnLog.js";
+import { emitFeed, feedBacklog, onFeed } from "../stats/feed.js";
 import { systemStats } from "../stats/system.js";
 import {
   describeSettings,
@@ -121,6 +122,26 @@ apiRouter.get("/", async (_req, res) => {
   });
 });
 
+//[[ The live feed: the recent backlog, then every event as it happens (Server-Sent Events).
+//   A comment line every 15 s keeps proxies and the tunnel from closing an idle stream. ]]
+apiRouter.get("/feed", (req, res) => {
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+  const send = (e) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+  res.write(`retry: 3000\n\n`);
+  for (const e of feedBacklog()) send({ ...e, backlog: true });
+  const off = onFeed(send);
+  const beat = setInterval(() => res.write(`: alive\n\n`), 15000);
+  req.on("close", () => {
+    clearInterval(beat);
+    off();
+  });
+});
+
 apiRouter.get("/settings", (_req, res) => {
   res.json({ file: SETTINGS_FILE, settings: describeSettings() });
 });
@@ -130,6 +151,10 @@ apiRouter.put("/settings", (req, res) => {
     const result = saveSettings(req.body?.changes ?? {}, {
       knownProviders: Object.keys(PROVIDER_CONFIG),
       apply: applySetting,
+    });
+    emitFeed("settings_saved", {
+      keys: Object.keys(result.saved),
+      restartNeeded: result.restartNeeded,
     });
     res.json({ success: true, ...result, settings: describeSettings() });
   } catch (err) {

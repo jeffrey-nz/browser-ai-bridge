@@ -12,6 +12,12 @@ import { startServer } from "./server.js";
 import { runLoginSequence } from "./startup/authSequence.js";
 import { applyProviderSwitches } from "./config/applySettings.js";
 import { ensureDashboardTab, dashboardUrl } from "./startup/dashboardTab.js";
+import {
+  dashboardMode,
+  ensureDashboardWindow,
+  tileWindows,
+  watchWindows,
+} from "./startup/dashboardWindow.js";
 import { survivableRejection } from "./startup/survivableRejection.js";
 import {
   killZombieProcess,
@@ -108,17 +114,28 @@ async function init() {
   writePidFile(port);
   writeApiConfig(boundPort);
 
-  //[[ The dashboard is Chrome's first tab when the bridge launches Chrome itself: its URL
-  //   is handed to Chrome as the start page (launcher/args.js). The server is already
-  //   listening, so the page loads at once. ]]
-  if (process.env.DASHBOARD_TAB !== "0")
+  //[[ The dashboard opens with Chrome when the bridge launches it: its URL is handed to Chrome
+  //   (launcher/args.js) as an app window ("window", the default: startup/dashboardWindow.js
+  //   says why) or as the first tab ("tab"). The server is already listening, so the page
+  //   loads at once. ]]
+  const dashMode = dashboardMode();
+  if (dashMode !== "off") {
     process.env.BRIDGE_START_URL = dashboardUrl(boundPort);
+    process.env.BRIDGE_START_AS_APP = dashMode === "window" ? "1" : "";
+  }
 
   const { context } = await connectToBrowser();
-  if (process.env.DASHBOARD_TAB !== "0")
+  if (dashMode === "tab")
     await ensureDashboardTab(context, dashboardUrl(boundPort));
+  if (dashMode === "window") {
+    const how = await ensureDashboardWindow(context, dashboardUrl(boundPort));
+    if (how !== "present") logger.info(`[Dashboard] window: ${how}`);
+    watchWindows(context, dashboardUrl(boundPort));
+  }
 
   await runLoginSequence(context);
+  if (dashMode === "window")
+    await tileWindows(context, dashboardUrl(boundPort)).catch(() => {});
 
   // Signal to the extension that all providers are confirmed and the bridge
   // is ready to accept task sessions.

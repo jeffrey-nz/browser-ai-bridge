@@ -1,5 +1,6 @@
-// The bridge dashboard. Everything comes from GET /api/dashboard (every few seconds) and
-// GET/PUT /api/dashboard/settings. Built with DOM calls, never innerHTML: provider error
+// The bridge dashboard. Everything comes from GET /api/dashboard (every few seconds, and at once
+// when the live feed says something changed), GET/PUT /api/dashboard/settings, and the live feed
+// GET /api/dashboard/feed (Server-Sent Events: the recent backlog, then each event as it happens). Built with DOM calls, never innerHTML: provider error
 // text and page titles come from websites.
 "use strict";
 
@@ -606,6 +607,145 @@ async function save(changes = pending) {
   }
 }
 
+// ---------------------------------------------------------------- live feed
+
+const FEED_MAX = 150;
+const inflight = new Map(); // provider:session -> turn_start event
+let refreshSoon = null;
+
+const clock = (ts) =>
+  new Date(ts).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+const secs = (ms) => (ms == null ? "" : fmtSecs(ms / 1000));
+const feedName = (id) => (id ? nameOf(id) : "bridge");
+
+/** One event as [level, text], or null for the ones not worth a line. */
+function describe(e) {
+  switch (e.type) {
+    case "turn_start":
+      return [
+        "idle",
+        `asked${e.chars ? ` (${e.chars.toLocaleString()} chars)` : ""}${e.label && e.label !== "API Turn" ? ` · ${e.label}` : ""}`,
+      ];
+    case "turn_end":
+      return e.ok
+        ? [
+            "good",
+            `answered in ${secs(e.ms)}${e.answerChars ? ` (${e.answerChars.toLocaleString()} chars)` : ""}`,
+          ]
+        : ["bad", `failed after ${secs(e.ms)}: ${e.error || "unknown error"}`];
+    case "session_opened":
+      return ["idle", `session ${e.session} opened`];
+    case "session_closed":
+      return [
+        e.stalled ? "warn" : "idle",
+        `session ${e.session} closed${e.stalled ? " (stalled)" : ""}`,
+      ];
+    case "provider_cooldown":
+      return e.active
+        ? ["warn", `cooling down for ${fmtSecs(e.remainingSeconds)}`]
+        : ["good", "cooldown over"];
+    case "captcha":
+      return [
+        e.event === "needed" ? "bad" : "warn",
+        `captcha ${e.event}${e.kind ? ` (${e.kind})` : ""}`,
+      ];
+    case "session_state_change": {
+      const st = e.payload?.state;
+      return st === "stalled" || st === "awaiting_operator"
+        ? [
+            "warn",
+            `session ${String(e.payload.sessionId).slice(0, 8)} ${st.replace("_", " ")}`,
+          ]
+        : null;
+    }
+    case "settings_saved":
+      return ["idle", `settings saved: ${(e.keys || []).join(", ")}`];
+    default:
+      return null;
+  }
+}
+
+function addFeedLine(e) {
+  const d = describe(e);
+  if (!d) return;
+  const [level, text] = d;
+  const li = h(
+    "li",
+    { class: `feed-line ${level}${e.backlog ? " old" : ""}` },
+    h("time", {}, clock(e.timestamp)),
+    h("span", { class: "who" }, feedName(e.provider)),
+    h("span", { class: "what" }, text),
+  );
+  const list = $("feed");
+  list.prepend(li);
+  while (list.children.length > FEED_MAX) list.lastChild.remove();
+}
+
+function renderInflight() {
+  const box = $("inflight");
+  box.replaceChildren(
+    ...[...inflight.values()]
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .map((e) =>
+        h(
+          "div",
+          { class: "turn" },
+          h("span", { class: "spin" }),
+          h("b", {}, feedName(e.provider)),
+          h("span", { class: "muted" }, ` session ${e.session}`),
+          h("span", { class: "elapsed" }, secs(Date.now() - e.timestamp)),
+        ),
+      ),
+  );
+  box.hidden = inflight.size === 0;
+}
+
+function onEvent(e) {
+  const key = `${e.provider}:${e.session}`;
+  if (e.type === "turn_start") inflight.set(key, e);
+  if (e.type === "turn_end" || e.type === "session_closed")
+    inflight.delete(key);
+  addFeedLine(e);
+  renderInflight();
+  // A change worth showing in the tables: fetch the overview now, not in up to 5 s.
+  if (
+    !e.backlog &&
+    e.type !== "turn_start" &&
+    e.type !== "session_state_change"
+  ) {
+    clearTimeout(refreshSoon);
+    refreshSoon = setTimeout(refresh, 400);
+  }
+}
+
+function connectFeed() {
+  const live = $("live-state");
+  const src = new EventSource("/api/dashboard/feed");
+  src.onopen = () => {
+    live.textContent = "live";
+    live.className = "pill good";
+  };
+  src.onmessage = (m) => {
+    try {
+      onEvent(JSON.parse(m.data));
+    } catch {
+      /* a malformed line is skipped */
+    }
+  };
+  src.onerror = () => {
+    live.textContent = "reconnecting…";
+    live.className = "pill warn";
+    // The backlog comes again on reconnect: start the list and the in-flight turns afresh.
+    $("feed").replaceChildren();
+    inflight.clear();
+    renderInflight();
+  };
+}
+
 // ---------------------------------------------------------------- loop
 
 async function refresh() {
@@ -624,5 +764,6 @@ async function refresh() {
 
 $("recheck").addEventListener("click", recheck);
 $("save").addEventListener("click", () => save());
-refresh();
+refresh().then(connectFeed);
 setInterval(refresh, REFRESH_MS);
+setInterval(renderInflight, 1000);

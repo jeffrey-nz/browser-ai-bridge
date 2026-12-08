@@ -163,7 +163,18 @@ so a tab opened by hand to sign in is safe.
 
 ## Dashboard
 
-Open `http://127.0.0.1:<port>/dashboard`. When the bridge launches Chrome itself, the dashboard is Chrome's first tab. When the bridge attaches to a Chrome that is already running, it adds a dashboard tab only if none is open. Set `DASHBOARD_TAB=0` for neither. The page refreshes every five seconds and shows:
+Open `http://127.0.0.1:<port>/dashboard`. The dashboard opens in a window of its own, so it stays in view while the bridge works the AI tabs:
+
+- **Its own window:** a provider tab has to be in front while its prompt is pasted and its answer is copied, so a dashboard that was one tab among them was hidden on every turn.
+  - When the bridge launches Chrome, the dashboard is an app window (`--app=`).
+  - When the bridge attaches to a Chrome that is already running, it opens the dashboard in a popup window, moving it out of the tab strip if it was a tab.
+  - Chrome never puts a new tab in either kind of window, so every AI tab opens in the normal window.
+- **Tiling:** the dashboard window is placed on the left of the screen and the AI tabs window on the right, each once. A window you move afterwards stays where you put it.
+- **Other modes:** set `DASHBOARD_TAB=tab` for the old first-tab behaviour, or `DASHBOARD_TAB=0` for no dashboard. Headless and offscreen Chrome always get a tab.
+
+The page shows:
+
+- **Live:** the turns being answered now, each with a running timer, and a feed of what the bridge does as it happens. The feed covers each question and answer with its time and length, failures with their error, sessions opening and closing, cooldowns, captchas and saved settings. It streams from `GET /api/dashboard/feed` (Server-Sent Events: the last 200 events, then each new one). The same events also go out on `GET /api/sync`. The rest of the page refreshes every five seconds, and at once when the feed reports a change.
 
 - **Machine:** free memory, swap, compressed pages (macOS), load, the bridge's Chrome (on macOS its footprint including compressed memory, not just resident size), the bridge process and tabs. Each figure turns amber or red when it is tight.
 - **AI sites:** for each provider, its last sign-in check, its recent answers and median answer time, its last turn (and error), sessions, tabs, cooldown and place in the fallback order. Each provider has an on/off switch. "Re-check sign-ins" runs `GET /api/auth`.

@@ -103,10 +103,10 @@ export const SETTINGS = {
   DASHBOARD_TAB: {
     group: "Behaviour",
     type: "choice",
-    choices: ["1", "0"],
-    default: "1",
-    label: "Open dashboard tab",
-    help: "1: the dashboard is Chrome's first tab when the bridge launches Chrome, and a tab is added when it attaches to one that has none.",
+    choices: ["window", "tab", "0"],
+    default: "window",
+    label: "Dashboard",
+    help: "window: its own window on the left with the AI tabs in a window on the right, so it stays in view while the bridge works the tabs (tiled once; move them as you like). tab: Chrome's first tab, hidden whenever a provider is brought forward. 0: none.",
   },
 };
 

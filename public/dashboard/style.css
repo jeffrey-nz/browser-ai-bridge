@@ -373,3 +373,123 @@ button.tiny {
     gap: 6px;
   }
 }
+
+/* ---------------------------------------------------------------- live feed */
+.inflight {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.inflight .turn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.inflight .elapsed {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.spin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.feed:empty::before {
+  content: "Nothing yet: turns, sessions, cooldowns and captchas appear here as they happen.";
+  display: block;
+  padding: 10px;
+  color: var(--muted);
+}
+.feed-line {
+  display: grid;
+  grid-template-columns: 64px 90px 1fr;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.feed-line:last-child {
+  border-bottom: 0;
+}
+.feed-line time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.feed-line .who {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feed-line .what {
+  overflow-wrap: anywhere;
+}
+.feed-line.good .what {
+  color: var(--good);
+}
+.feed-line.warn .what {
+  color: var(--warn);
+}
+.feed-line.bad .what {
+  color: var(--bad);
+}
+.feed-line.old {
+  opacity: 0.7;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- the dashboard's own window
+   It is a narrow window beside the AI tabs (startup/dashboardWindow.js): nothing may push the
+   page wider than it, and the table drops the columns that matter least. */
+main > * {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  main {
+    padding: 12px 12px 32px;
+    gap: 12px;
+  }
+  header {
+    padding: 12px;
+  }
+  section {
+    padding: 12px;
+  }
+  #providers th:nth-child(4),
+  #providers td:nth-child(4),
+  #providers th:nth-child(7),
+  #providers td:nth-child(7),
+  #providers th:nth-child(9),
+  #providers td:nth-child(9) {
+    display: none;
+  }
+  .feed-line {
+    grid-template-columns: 58px 76px 1fr;
+  }
+}
