@@ -6,6 +6,7 @@ import { COPILOT_LOCATORS } from "#ai/copilot/client/locators.js";
 import { GENERIC_SPECS } from "#ai/generic/specs.js";
 import { stepGeminiModelDropdown } from "./steps/geminiModelDropdown.js";
 import { stepDeepSeekModeToggle } from "./steps/deepseekModeToggle.js";
+import { GEMINI_APP_URL } from "#ai/gemini/url.js";
 
 //[[ T-010: the five generic providers (kimi, qwen, zai, mistral, perplexity —
 //   src/ai/generic/specs.js) had no audit entry at all, and three separate
@@ -88,7 +89,7 @@ export const AUDIT_PROVIDERS = [
   },
   {
     name: "Gemini",
-    url: "https://gemini.google.com/app",
+    url: GEMINI_APP_URL,
     locators: GEMINI_LOCATORS,
     locatorsPath: "src/ai/gemini/locators.js",
     locatorsExport: "GEMINI_LOCATORS",

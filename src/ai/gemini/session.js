@@ -9,13 +9,14 @@ import {
   injectGeminiText,
   clickGeminiSend,
 } from "./interaction/prompt/input.js";
+import { GEMINI_APP_URL } from "./url.js";
 
 export class GeminiProvider extends BaseProvider {
   constructor() {
     super(
       "Gemini",
       (url) => url.includes("gemini.google.com"),
-      "https://gemini.google.com/app",
+      GEMINI_APP_URL,
     );
   }
 

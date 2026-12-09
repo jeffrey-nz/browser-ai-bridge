@@ -1,6 +1,7 @@
 import { GENERIC_SPECS } from "#ai/generic/specs.js";
 import { CHATGPT_LOCATORS } from "#ai/chatgpt/locators.js";
 import { GROK_LOCATORS } from "#ai/grok/locators.js";
+import { GEMINI_APP_URL } from "#ai/gemini/url.js";
 
 // BROWSER_AI_PROVIDERS as a Set of lower-cased ids, or null when unset (all).
 export function parseEnabledProviders(
@@ -32,7 +33,7 @@ const ALL_PROVIDERS = [
   {
     id: "gemini",
     name: "Google Gemini",
-    url: "https://gemini.google.com/app",
+    url: GEMINI_APP_URL,
     readySelector: 'rich-textarea, div.ql-editor[contenteditable="true"]',
   },
   {

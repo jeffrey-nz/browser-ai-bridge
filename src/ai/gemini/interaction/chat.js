@@ -1,18 +1,18 @@
 import { log } from "#app/ui/log.js";
 import { colors } from "#app/ui/colors.js";
 import { GEMINI_LOCATORS } from "../locators.js";
+import { GEMINI_APP_URL } from "../url.js";
 
 export async function startNewChat(page) {
   // If already on the Gemini app root, the tab is already a blank slate — skip
   // navigation to avoid creating a new conversation entry in the sidebar.
   const url = page.url();
   const isAlreadyFresh =
-    url === "https://gemini.google.com/app" ||
-    url.startsWith("https://gemini.google.com/app?");
+    url === GEMINI_APP_URL || url.startsWith(GEMINI_APP_URL + "?");
 
   if (!isAlreadyFresh) {
     log(`\n🧹 Starting a new chat context...`);
-    await page.goto("https://gemini.google.com/app", {
+    await page.goto(GEMINI_APP_URL, {
       waitUntil: "domcontentloaded",
     });
   }
