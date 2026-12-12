@@ -1,3 +1,5 @@
+import { recordTurn } from "../../../stats/turnLog.js";
+import { emitFeed } from "../../../stats/feed.js";
 import { sessionManager } from "../../../session/index.js";
 import { logger } from "#utils/logger.js";
 import { extractAndNormalize } from "#utils/responseParser.js";
@@ -56,14 +58,53 @@ export async function executeAskTurn(
   const attachmentPaths = images.length
     ? await saveImagesToTempFiles(images)
     : [];
+  const started = Date.now();
+  const who = {
+    provider: session.providerId,
+    session: String(session.id ?? "").slice(0, 8),
+    label,
+    chars: typeof prompt === "string" ? prompt.length : null,
+  };
+  emitFeed("turn_start", who);
   try {
-    return await runAskTurn(session, prompt, requestId, label, pollTimeoutMs, {
-      skipConstraint,
-      mode,
-      attachmentPaths,
-      projectDir,
-      yieldOnRateLimit,
+    const result = await runAskTurn(
+      session,
+      prompt,
+      requestId,
+      label,
+      pollTimeoutMs,
+      { skipConstraint, mode, attachmentPaths, projectDir, yieldOnRateLimit },
+    );
+    recordTurn(session.providerId, {
+      ok: true,
+      ms: Date.now() - started,
+      label,
     });
+    emitFeed("turn_end", {
+      ...who,
+      ok: true,
+      ms: Date.now() - started,
+      answerChars:
+        typeof result?.response === "string" ? result.response.length : null,
+    });
+    return result;
+  } catch (err) {
+    const error = String(err?.message ?? err)
+      .split("\n")[0]
+      .slice(0, 200);
+    recordTurn(session.providerId, {
+      ok: false,
+      ms: Date.now() - started,
+      label,
+      error,
+    });
+    emitFeed("turn_end", {
+      ...who,
+      ok: false,
+      ms: Date.now() - started,
+      error,
+    });
+    throw err;
   } finally {
     if (attachmentPaths.length) await cleanupTempFiles(attachmentPaths);
   }

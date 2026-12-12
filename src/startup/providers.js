@@ -1,4 +1,5 @@
 import { GENERIC_SPECS } from "#ai/generic/specs.js";
+import { geminiAppUrl } from "#ai/gemini/url.js";
 import { CHATGPT_LOCATORS } from "#ai/chatgpt/locators.js";
 import { GROK_LOCATORS } from "#ai/grok/locators.js";
 
@@ -21,7 +22,7 @@ const GENERIC_STARTUP = Object.values(GENERIC_SPECS).map((s) => ({
   readySelector: s.locators.inputBox,
 }));
 
-const ALL_PROVIDERS = [
+export const ALL_PROVIDERS = [
   ...GENERIC_STARTUP,
   {
     id: "chatgpt",
@@ -32,7 +33,7 @@ const ALL_PROVIDERS = [
   {
     id: "gemini",
     name: "Google Gemini",
-    url: "https://gemini.google.com/app",
+    url: geminiAppUrl(),
     readySelector: 'rich-textarea, div.ql-editor[contenteditable="true"]',
   },
   {

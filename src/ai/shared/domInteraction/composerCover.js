@@ -119,3 +119,69 @@ export async function composerCover(locator) {
     .catch(() => null);
   return describeCover(s);
 }
+
+//[[ A "WHAT'S NEW" SPLASH IS DISMISSED; ANYTHING THAT ASKS FOR CONSENT IS NOT.
+//
+//   Measured 2026-12-12 on grok.com: a dialog "Grok is now more powerful" (four
+//   feature blurbs, one button "Let's go") covered the composer, and every grok
+//   turn of a comprehension run failed with "Someone has to deal with it in the
+//   browser" until a person clicked it. An announcement asks nothing of anyone:
+//   acknowledging it changes no setting and accepts no term.
+//
+//   So ONE acknowledgement click is allowed, and only when all of these hold:
+//     - the page is not signed out (a sign-in wall is a human's job);
+//     - the dialog's text names no term, policy, consent, payment or plan;
+//     - the button pressed has an acknowledgement's whole name ("Got it",
+//       "Let's go", "Close", "Not now"…) — never "Accept", "Agree" or "Continue",
+//       which on these sites is how terms are taken.
+//   Anything else still stops the turn with the sentence describeCover writes. ]]
+
+const ACK_NAME =
+  /^\s*(let'?s go|got it|ok(ay)?|close|dismiss|not now|maybe later|skip|no,? thanks|start chatting|×|x)\s*[!.]?\s*$/i;
+const CONSENT_TEXT =
+  /\b(terms|privacy|policy|consent|cookies?|agree|accept|subscri\w*|upgrade|payment|billing|pricing|plan|age|birth|verify|log ?in|sign ?in)\b/i;
+
+/** { text, buttons: [names] } of the covering dialog → the button name to press, or null. Pure. */
+export function pickAcknowledge(d) {
+  if (!d || !Array.isArray(d.buttons) || !d.buttons.length) return null;
+  if (CONSENT_TEXT.test(String(d.text || ""))) return null;
+  const names = d.buttons.map((b) => String(b || "").trim()).filter(Boolean);
+  if (names.some((n) => CONSENT_TEXT.test(n))) return null;
+  return names.find((n) => ACK_NAME.test(n)) ?? null;
+}
+
+/** Press an announcement's acknowledgement once; true when the composer is then reachable. */
+export async function dismissAnnouncement(page, locator) {
+  const s = await locator
+    .evaluate(readCoverSignals, SIGN_IN_NAME.source, { timeout: 2000 })
+    .catch(() => null);
+  if (!describeCover(s) || s.signIn) return false;
+  const d = await page
+    .evaluate(() => {
+      const m = [
+        ...document.querySelectorAll(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]',
+        ),
+      ].find((n) => n.getBoundingClientRect().width > 2);
+      if (!m) return null;
+      return {
+        text: (m.innerText || "").replace(/\s+/g, " ").slice(0, 2000),
+        buttons: [...m.querySelectorAll("button, [role='button']")].map(
+          (b) => (b.innerText || b.getAttribute("aria-label") || "").trim(),
+        ),
+      };
+    })
+    .catch(() => null);
+  const name = pickAcknowledge(d);
+  if (!name) return false;
+  const modal = page
+    .locator('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]')
+    .first();
+  await modal
+    .getByRole("button", { name, exact: true })
+    .first()
+    .click({ timeout: 5000, noWaitAfter: true })
+    .catch(() => {});
+  await page.waitForTimeout(800);
+  return !(await composerCover(locator));
+}

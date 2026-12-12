@@ -391,6 +391,88 @@ export const GENERIC_SPECS = {
     dismiss: [],
   },
 
+  //[[ DUCK.AI (DuckDuckGo), READ OFF THE LIVE PAGE ON 2026-12-12.
+  //   No account at all: DuckDuckGo anonymises the chat and the free tier has a
+  //   daily cap it does not publish. Its free models (help page, 2026-12): Claude
+  //   4.5 Haiku, GPT-5.4 mini/nano, Mistral Small 4, gpt-oss-120b, Gemma 4 31B;
+  //   the picker defaulted to "GPT-6 Luna" in this Chrome. A fenced-json PONG came
+  //   back in ~40 s, the Stop control showing throughout.
+  //   The page:
+  //     - composer <textarea name="user-prompt" aria-label="Ask anything privately">;
+  //     - send <button aria-label="Ask">, relabelled "Send" once there is text; while a turn runs, aria-label
+  //       "Stop generating";
+  //     - each answer is div[id$="-assistant-message-<n>-<m>"] holding a header
+  //       ("Duck.ai said <model>") and a "2nd Opinion" footer, so the reader takes
+  //       the .whitespace-normal body inside it, which is the answer alone;
+  //     - "New Chat" is a real button.
+  //   A code block renders its language as a first line ("json"), as Mistral's
+  //   does; callers already look for the JSON object rather than the first line. ]]
+  duck: {
+    id: "duck",
+    name: "Duck.ai",
+    url: "https://duck.ai/",
+    urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*duck\.ai(\/|$)/i.test(u),
+    //[[ MEASURED 2026-12-12: the composer has no maxlength attribute, but past
+    //   16,000 characters it shows "Please try a shorter message. 20000/16000"
+    //   and disables Send. The bridge then typed the prompt, saw nothing start,
+    //   and failed as "input did not clear and generation did not start" after
+    //   its retries — every long comprehension prompt cost minutes that way.
+    //   15,000 leaves room for the text the executor appends to a prompt, so a
+    //   prompt that would be refused is answered 413 before a tab is touched
+    //   and the caller moves on at once. ]]
+    maxPromptChars: 15000,
+    locators: {
+      newChatBtn: "button:has-text('New Chat')",
+      inputBox:
+        "textarea[name='user-prompt'], textarea[aria-label*='Ask anything' i]",
+      //   "Ask" on an empty composer, "Send" once it holds text (2026-12-12).
+      sendBtn: "button[aria-label='Send'], button[aria-label='Ask']",
+      stopBtn: "button[aria-label='Stop generating']",
+      //   Not the [id*='-assistant-message-'] element itself: a second element
+      //   with that id fragment holds only the model's name ("GPT-6 Luna"), and
+      //   the first carries the header and footer around the answer.
+      responseBlock: "[id*='-assistant-message-'] div.whitespace-normal",
+      doneSignal: null,
+    },
+    attachBtn: "input[type='file']",
+    rateLimit: null,
+    dismiss: [],
+  },
+
+  //[[ LONGCAT (longcat.chat, Meituan), READ OFF THE LIVE PAGE ON 2026-12-12.
+  //   Answers SIGNED OUT: a PONG came back from the English site with no account,
+  //   so there is nothing to sign in to yet. What a signed-out visitor may send
+  //   before the site asks for a login is not known; the shared detector is the
+  //   only limit check until it is seen. Its Vue page:
+  //     - composer: a tiptap/ProseMirror contenteditable (role=textbox,
+  //       placeholder "Tell me what you need.");
+  //     - send is div.send-btn (no role, no label); while a turn runs it becomes
+  //       div.stop-generate;
+  //     - each answer is .v-chat-assistant-message, its text in .mt-markdown-body;
+  //     - "Start New Chat" is div.new-content in the sidebar header.
+  //   Think and Search are off by default and stay off: an answer then carries no
+  //   reasoning block. ]]
+  longcat: {
+    id: "longcat",
+    name: "LongCat",
+    url: "https://longcat.chat/",
+    urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*longcat\.chat(\/|$)/i.test(u),
+    //   Provisional, as for duck: no stated limit was found.
+    maxPromptChars: 30000,
+    locators: {
+      newChatBtn: ".new-content",
+      inputBox:
+        "div.tiptap.ProseMirror[contenteditable='true'], div[contenteditable='true'][role='textbox']",
+      sendBtn: ".send-btn",
+      stopBtn: ".stop-generate",
+      responseBlock: ".v-chat-assistant-message .mt-markdown-body",
+      doneSignal: null,
+    },
+    attachBtn: "input[type='file']",
+    rateLimit: null,
+    dismiss: [],
+  },
+
   //[[ META MUSE (muse.ai), READ OFF THE SIGNED-IN PAGE ON 2026-12-05.
   //   Muse is a Meta Account product (US 2026-09, Australia 2026-11-17, UK
   //   2026-11-24): muse@gonglogic.com, no password. Signing in is a mailed code,

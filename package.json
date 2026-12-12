@@ -38,6 +38,7 @@
   },
   "files": [
     "src/",
+    "public/",
     "bin/",
     "API.md",
     ".env.example"

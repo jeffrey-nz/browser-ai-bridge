@@ -1,0 +1,495 @@
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --ink: #1d2330;
+  --muted: #6b7385;
+  --line: #e3e6ec;
+  --good: #1f8a4c;
+  --good-bg: #e3f4ea;
+  --warn: #9a6400;
+  --warn-bg: #fdf1d8;
+  --bad: #b42318;
+  --bad-bg: #fde4e1;
+  --idle: #55607a;
+  --idle-bg: #eceff4;
+  --accent: #2f5bd3;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171d;
+    --panel: #1c2028;
+    --ink: #e6e9ef;
+    --muted: #9099ab;
+    --line: #2c323d;
+    --good: #5fd08f;
+    --good-bg: #183324;
+    --warn: #f0b64a;
+    --warn-bg: #3a2c12;
+    --bad: #ff8a7d;
+    --bad-bg: #3d1d1a;
+    --idle: #a6aec0;
+    --idle-bg: #262b35;
+    --accent: #7ea2ff;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+h1 {
+  font-size: 18px;
+  margin: 0;
+}
+h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+main {
+  padding: 20px 24px 48px;
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  gap: 20px;
+}
+section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+}
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 12px;
+}
+p {
+  margin: 4px 0 10px;
+}
+.head-right {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--idle-bg);
+  color: var(--idle);
+  white-space: nowrap;
+}
+.pill.good {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.pill.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.pill.bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+.tile {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.tile .label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tile .value {
+  font-size: 22px;
+  font-weight: 650;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.tile .note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--idle-bg);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.bar > i {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+.tile.warn .bar > i {
+  background: var(--warn);
+}
+.tile.bad .bar > i {
+  background: var(--bad);
+}
+.tile.warn .value {
+  color: var(--warn);
+}
+.tile.bad .value {
+  color: var(--bad);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+td.num,
+th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+tr.off td {
+  opacity: 0.5;
+}
+td .sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+  max-width: 340px;
+  overflow-wrap: anywhere;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+button {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.primary,
+#save:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+button.tiny {
+  padding: 1px 7px;
+  font-size: 12px;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 20px;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.switch span {
+  position: absolute;
+  inset: 0;
+  background: var(--idle-bg);
+  border-radius: 999px;
+  transition: 0.15s;
+  cursor: pointer;
+}
+.switch span::before {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: 3px;
+  top: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: 0.15s;
+  box-shadow: 0 1px 2px #0003;
+}
+.switch input:checked + span {
+  background: var(--good);
+}
+.switch input:checked + span::before {
+  transform: translateX(14px);
+}
+
+.group {
+  margin-top: 14px;
+}
+.group h3 {
+  font-size: 13px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.setting {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.setting .name {
+  font-weight: 600;
+}
+.setting .badges {
+  margin-top: 4px;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.setting input[type="number"],
+.setting select {
+  font: inherit;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  width: 160px;
+}
+.setting .unit {
+  color: var(--muted);
+  margin-left: 6px;
+  font-size: 12px;
+}
+.setting.changed {
+  background: linear-gradient(90deg, var(--warn-bg), transparent 60%);
+}
+.order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-width: 420px;
+}
+.order li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.order li .grow {
+  flex: 1;
+}
+.order li.unused {
+  opacity: 0.55;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips label {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px 2px 6px;
+  cursor: pointer;
+}
+
+#captchas {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+@media (max-width: 720px) {
+  .setting {
+    grid-template-columns: 1fr;
+  }
+  header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+
+/* ---------------------------------------------------------------- live feed */
+.inflight {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.inflight .turn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.inflight .elapsed {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.spin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.feed:empty::before {
+  content: "Nothing yet: turns, sessions, cooldowns and captchas appear here as they happen.";
+  display: block;
+  padding: 10px;
+  color: var(--muted);
+}
+.feed-line {
+  display: grid;
+  grid-template-columns: 64px 90px 1fr;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.feed-line:last-child {
+  border-bottom: 0;
+}
+.feed-line time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.feed-line .who {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feed-line .what {
+  overflow-wrap: anywhere;
+}
+.feed-line.good .what {
+  color: var(--good);
+}
+.feed-line.warn .what {
+  color: var(--warn);
+}
+.feed-line.bad .what {
+  color: var(--bad);
+}
+.feed-line.old {
+  opacity: 0.7;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- the dashboard's own window
+   It is a narrow window beside the AI tabs (startup/dashboardWindow.js): nothing may push the
+   page wider than it, and the table drops the columns that matter least. */
+main > * {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  main {
+    padding: 12px 12px 32px;
+    gap: 12px;
+  }
+  header {
+    padding: 12px;
+  }
+  section {
+    padding: 12px;
+  }
+  #providers th:nth-child(4),
+  #providers td:nth-child(4),
+  #providers th:nth-child(7),
+  #providers td:nth-child(7),
+  #providers th:nth-child(9),
+  #providers td:nth-child(9) {
+    display: none;
+  }
+  .feed-line {
+    grid-template-columns: 58px 76px 1fr;
+  }
+}

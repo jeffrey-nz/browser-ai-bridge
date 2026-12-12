@@ -88,8 +88,20 @@ export async function stateOf(context, provider) {
 //   the janitor keeps one, so most checks were closed mid-load and came back "could not tell". ]]
 export async function surveyAuth(context, providers) {
   const states = {};
-  for (const p of providers) states[p.id] = await stateOf(context, p);
+  for (const p of providers) {
+    states[p.id] = await stateOf(context, p);
+    lastAuth[p.id] = { ...states[p.id], checkedAt: new Date().toISOString() };
+  }
   return states;
+}
+
+//[[ THE LAST ANSWER PER PROVIDER, kept so the dashboard can show it on every refresh without
+//   opening a tab per provider each time. Any survey — startup, GET /api/auth, the
+//   dashboard's re-check button — updates it. ]]
+const lastAuth = {};
+
+export function lastAuthStates() {
+  return { ...lastAuth };
 }
 
 //[[ ONE LINE FOR A LOG: who is signed in, and who is not and why. ]]
