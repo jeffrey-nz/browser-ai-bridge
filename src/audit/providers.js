@@ -134,4 +134,5 @@ export const AUDIT_PROVIDERS = [
   generic("mistral"),
   generic("perplexity"),
   generic("muse"),
+  generic("duck"),
 ];

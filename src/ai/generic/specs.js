@@ -391,6 +391,46 @@ export const GENERIC_SPECS = {
     dismiss: [],
   },
 
+  //[[ DUCK.AI (DuckDuckGo), READ OFF THE LIVE PAGE ON 2026-12-12.
+  //   No account at all: DuckDuckGo anonymises the chat and the free tier has a
+  //   daily cap it does not publish. Its free models (help page, 2026-12): Claude
+  //   4.5 Haiku, GPT-5.4 mini/nano, Mistral Small 4, gpt-oss-120b, Gemma 4 31B;
+  //   the picker defaulted to "GPT-6 Luna" in this Chrome. A fenced-json PONG came
+  //   back in ~40 s, the Stop control showing throughout.
+  //   The page:
+  //     - composer <textarea name="user-prompt" aria-label="Ask anything privately">;
+  //     - send <button aria-label="Ask">; while a turn runs, aria-label
+  //       "Stop generating";
+  //     - each answer is div[id$="-assistant-message-<n>-<m>"] holding a header
+  //       ("Duck.ai said <model>") and a "2nd Opinion" footer, so the reader takes
+  //       the .whitespace-normal body inside it, which is the answer alone;
+  //     - "New Chat" is a real button.
+  //   A code block renders its language as a first line ("json"), as Mistral's
+  //   does; callers already look for the JSON object rather than the first line. ]]
+  duck: {
+    id: "duck",
+    name: "Duck.ai",
+    url: "https://duck.ai/",
+    urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*duck\.ai(\/|$)/i.test(u),
+    //   The composer has no maxlength; 30000 is provisional until a long prompt is measured.
+    maxPromptChars: 30000,
+    locators: {
+      newChatBtn: "button:has-text('New Chat')",
+      inputBox:
+        "textarea[name='user-prompt'], textarea[aria-label*='Ask anything' i]",
+      sendBtn: "button[aria-label='Ask']",
+      stopBtn: "button[aria-label='Stop generating']",
+      //   Not the [id*='-assistant-message-'] element itself: a second element
+      //   with that id fragment holds only the model's name ("GPT-6 Luna"), and
+      //   the first carries the header and footer around the answer.
+      responseBlock: "[id*='-assistant-message-'] div.whitespace-normal",
+      doneSignal: null,
+    },
+    attachBtn: "input[type='file']",
+    rateLimit: null,
+    dismiss: [],
+  },
+
   //[[ META MUSE (muse.ai), READ OFF THE SIGNED-IN PAGE ON 2026-12-05.
   //   Muse is a Meta Account product (US 2026-09, Australia 2026-11-17, UK
   //   2026-11-24): muse@gonglogic.com, no password. Signing in is a mailed code,
