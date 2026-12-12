@@ -1,4 +1,5 @@
 import { GENERIC_SPECS } from "#ai/generic/specs.js";
+import { geminiAppUrl } from "#ai/gemini/url.js";
 import { CHATGPT_LOCATORS } from "#ai/chatgpt/locators.js";
 import { GROK_LOCATORS } from "#ai/grok/locators.js";
 
@@ -32,7 +33,7 @@ export const ALL_PROVIDERS = [
   {
     id: "gemini",
     name: "Google Gemini",
-    url: "https://gemini.google.com/app",
+    url: geminiAppUrl(),
     readySelector: 'rich-textarea, div.ql-editor[contenteditable="true"]',
   },
   {
