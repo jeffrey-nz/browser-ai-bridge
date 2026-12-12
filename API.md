@@ -58,7 +58,7 @@ include it in both. When a response carries `retryAfter` (seconds), the
 | `mistral`    | Mistral Le Chat   | 100,000              |
 | `perplexity` | Perplexity        | 100,000              |
 | `muse`       | Meta Muse         | 100,000              |
-| `duck`       | Duck.ai           | 30,000               |
+| `duck`       | Duck.ai           | 15,000               |
 | `longcat`    | LongCat           | 30,000               |
 
 Limits live in `src/config/providers.js` and, for the last eight, in each

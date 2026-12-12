@@ -35,15 +35,16 @@ The sign-ins live in the bridge's own Chrome profile, so you do this once.
 | Mistral Le Chat   | `mistral`    | 100,000              |
 | Perplexity        | `perplexity` | 100,000              |
 | Meta Muse         | `muse`       | 100,000              |
-| Duck.ai           | `duck`       | 30,000               |
+| Duck.ai           | `duck`       | 15,000               |
 | LongCat           | `longcat`    | 30,000               |
 
 The last eight share one spec-driven implementation (`src/ai/generic/specs.js`).
 Muse's selectors were read off its signed-in page on 2026-12-05. It has no
 "new chat" (it is one continuing conversation), so every prompt must carry its
 own context; see its entry in `specs.js`. Duck.ai and LongCat need no account
-(both answered signed out on 2026-12-12); their 30,000-character limits are
-provisional.
+(both answered signed out on 2026-12-12). Duck.ai refuses a message over
+16,000 characters, so it suits short work (checks, validation); LongCat's
+30,000 is provisional.
 Set `BROWSER_AI_PROVIDERS=chatgpt,gemini` to start only some of them.
 
 ## How it works

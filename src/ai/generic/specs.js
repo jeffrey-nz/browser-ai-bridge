@@ -399,7 +399,7 @@ export const GENERIC_SPECS = {
   //   back in ~40 s, the Stop control showing throughout.
   //   The page:
   //     - composer <textarea name="user-prompt" aria-label="Ask anything privately">;
-  //     - send <button aria-label="Ask">; while a turn runs, aria-label
+  //     - send <button aria-label="Ask">, relabelled "Send" once there is text; while a turn runs, aria-label
   //       "Stop generating";
   //     - each answer is div[id$="-assistant-message-<n>-<m>"] holding a header
   //       ("Duck.ai said <model>") and a "2nd Opinion" footer, so the reader takes
@@ -412,13 +412,21 @@ export const GENERIC_SPECS = {
     name: "Duck.ai",
     url: "https://duck.ai/",
     urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*duck\.ai(\/|$)/i.test(u),
-    //   The composer has no maxlength; 30000 is provisional until a long prompt is measured.
-    maxPromptChars: 30000,
+    //[[ MEASURED 2026-12-12: the composer has no maxlength attribute, but past
+    //   16,000 characters it shows "Please try a shorter message. 20000/16000"
+    //   and disables Send. The bridge then typed the prompt, saw nothing start,
+    //   and failed as "input did not clear and generation did not start" after
+    //   its retries — every long comprehension prompt cost minutes that way.
+    //   15,000 leaves room for the text the executor appends to a prompt, so a
+    //   prompt that would be refused is answered 413 before a tab is touched
+    //   and the caller moves on at once. ]]
+    maxPromptChars: 15000,
     locators: {
       newChatBtn: "button:has-text('New Chat')",
       inputBox:
         "textarea[name='user-prompt'], textarea[aria-label*='Ask anything' i]",
-      sendBtn: "button[aria-label='Ask']",
+      //   "Ask" on an empty composer, "Send" once it holds text (2026-12-12).
+      sendBtn: "button[aria-label='Send'], button[aria-label='Ask']",
       stopBtn: "button[aria-label='Stop generating']",
       //   Not the [id*='-assistant-message-'] element itself: a second element
       //   with that id fragment holds only the model's name ("GPT-6 Luna"), and
