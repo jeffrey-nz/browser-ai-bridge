@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  pickAcknowledge,
   describeCover,
   composerCover,
 } from "../src/ai/shared/domInteraction/composerCover.js";
@@ -118,4 +119,37 @@ test.describe("composerCover: reading the page never breaks a turn", () => {
       'the composer is covered by a dialog "Welcome"',
     );
   });
+});
+
+test("grok's 2026-12-12 'what's new' splash is acknowledged with its one button", () => {
+  assert.equal(
+    pickAcknowledge({
+      text: "Grok is now more powerful Does the work for you Uses a browser and computer, like you would. Our newest video model Turn any idea into a video, right in chat. Coordinates hundreds of agents Runs as long as a job needs, or on a schedule.",
+      buttons: ["Let's go"],
+    }),
+    "Let's go",
+  );
+});
+
+test("a dialog that mentions terms, consent or a plan is never acknowledged", () => {
+  for (const text of [
+    "Vibe Terms of Service. Read them before you continue.",
+    "We use cookies to improve your experience.",
+    "Credits used up. Upgrade to keep chatting.",
+  ]) {
+    assert.equal(pickAcknowledge({ text, buttons: ["Got it"] }), null, text);
+  }
+});
+
+test("Accept, Agree and Continue are never pressed, even on a harmless-looking dialog", () => {
+  assert.equal(pickAcknowledge({ text: "Welcome back", buttons: ["Accept"] }), null);
+  assert.equal(pickAcknowledge({ text: "Welcome back", buttons: ["Continue"] }), null);
+  assert.equal(pickAcknowledge({ text: "Welcome back", buttons: ["I agree", "Close"] }), null);
+  assert.equal(pickAcknowledge({ text: "Welcome back", buttons: ["Upgrade", "Not now"] }), null);
+});
+
+test("no buttons, or none with an acknowledgement's whole name, means nothing is pressed", () => {
+  assert.equal(pickAcknowledge({ text: "Hello", buttons: [] }), null);
+  assert.equal(pickAcknowledge({ text: "Hello", buttons: ["Try the new model"] }), null);
+  assert.equal(pickAcknowledge(null), null);
 });
