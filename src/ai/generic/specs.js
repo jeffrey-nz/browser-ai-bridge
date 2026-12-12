@@ -431,6 +431,40 @@ export const GENERIC_SPECS = {
     dismiss: [],
   },
 
+  //[[ LONGCAT (longcat.chat, Meituan), READ OFF THE LIVE PAGE ON 2026-12-12.
+  //   Answers SIGNED OUT: a PONG came back from the English site with no account,
+  //   so there is nothing to sign in to yet. What a signed-out visitor may send
+  //   before the site asks for a login is not known; the shared detector is the
+  //   only limit check until it is seen. Its Vue page:
+  //     - composer: a tiptap/ProseMirror contenteditable (role=textbox,
+  //       placeholder "Tell me what you need.");
+  //     - send is div.send-btn (no role, no label); while a turn runs it becomes
+  //       div.stop-generate;
+  //     - each answer is .v-chat-assistant-message, its text in .mt-markdown-body;
+  //     - "Start New Chat" is div.new-content in the sidebar header.
+  //   Think and Search are off by default and stay off: an answer then carries no
+  //   reasoning block. ]]
+  longcat: {
+    id: "longcat",
+    name: "LongCat",
+    url: "https://longcat.chat/",
+    urlMatch: (u) => /^https?:\/\/([a-z0-9-]+\.)*longcat\.chat(\/|$)/i.test(u),
+    //   Provisional, as for duck: no stated limit was found.
+    maxPromptChars: 30000,
+    locators: {
+      newChatBtn: ".new-content",
+      inputBox:
+        "div.tiptap.ProseMirror[contenteditable='true'], div[contenteditable='true'][role='textbox']",
+      sendBtn: ".send-btn",
+      stopBtn: ".stop-generate",
+      responseBlock: ".v-chat-assistant-message .mt-markdown-body",
+      doneSignal: null,
+    },
+    attachBtn: "input[type='file']",
+    rateLimit: null,
+    dismiss: [],
+  },
+
   //[[ META MUSE (muse.ai), READ OFF THE SIGNED-IN PAGE ON 2026-12-05.
   //   Muse is a Meta Account product (US 2026-09, Australia 2026-11-17, UK
   //   2026-11-24): muse@gonglogic.com, no password. Signing in is a mailed code,

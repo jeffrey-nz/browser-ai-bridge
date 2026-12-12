@@ -47,6 +47,7 @@ export const WRITABLE_PROVIDERS = new Set([
   "perplexity",
   "muse",
   "duck",
+  "longcat",
   "chatgpt",
   "copilot",
   "grok",
