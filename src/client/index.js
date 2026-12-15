@@ -92,6 +92,35 @@ export class BrowserAIClient {
   sessionStatus(sessionId) {
     return this._request("GET", `/api/sessions/${sessionId}/status`);
   }
+
+  /**
+   * Tell the bridge whether an answer was usable. Three unusable answers in a
+   * row bench the lane; one usable answer resets it.
+   * @param {string} provider
+   * @param {{ usable: boolean, reason?: string, mode?: string }} verdict
+   */
+  reportOutcome(provider, { usable, reason, mode } = {}) {
+    return this._request("POST", `/api/providers/${provider}/outcome`, {
+      usable,
+      ...(reason ? { reason } : {}),
+      ...(mode ? { mode } : {}),
+    });
+  }
+
+  /** Every lane's cooldown, limit streak, strikes and benches. */
+  cooldowns() {
+    return this._request("GET", "/api/providers/cooldowns");
+  }
+
+  /**
+   * Lift a lane's cooldown and forget its history.
+   * @param {string} provider
+   * @param {{ mode?: string }} [opts]
+   */
+  clearCooldown(provider, { mode } = {}) {
+    const q = mode ? `?mode=${encodeURIComponent(mode)}` : "";
+    return this._request("DELETE", `/api/providers/${provider}/cooldown${q}`);
+  }
 }
 
 export class BrowserAISession {

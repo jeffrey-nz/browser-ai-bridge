@@ -79,7 +79,7 @@ const LOADED_TREE_DIRTY = (() => {
 export function buildProvidersPayload(sessions) {
   const byProvider = {};
   for (const id of ALL_PROVIDER_IDS) {
-    const cooldown = cooldownManager.check(id);
+    const cooldown = cooldownManager.state(id);
     byProvider[id] = {
       name: PROVIDER_CONFIG[id].name,
       total: 0,
@@ -100,6 +100,12 @@ export function buildProvidersPayload(sessions) {
       // reader sees null, not a manufactured zero.
       cooldown: cooldown.active,
       cooldownSeconds: cooldown.remainingSeconds,
+      // Why, and what the lane has taught us (CooldownManager.state): the
+      // same tri-state, so all four read null where `cooldown` does.
+      cooldownReason: cooldown.reason,
+      limitStreak: cooldown.limitStreak,
+      strikes: cooldown.strikes,
+      benches: cooldown.benches,
     };
   }
   for (const s of sessions) {
