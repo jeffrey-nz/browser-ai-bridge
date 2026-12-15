@@ -9,6 +9,8 @@ import {
 } from "#ai/shared/BaseProvider.js";
 import { setupState } from "../setup/state.js";
 import { isInheritedPage, stampBridgeOwned } from "../browser/inherited.js";
+import { surveyAuth, summariseAuth } from "../browser/authState.js";
+import { logger } from "#utils/logger.js";
 
 export async function runLoginSequence(context) {
   console.log("\n=============================================");
@@ -152,10 +154,14 @@ export async function runLoginSequence(context) {
       }
 
       if (isNonInteractive || assumeLoggedIn) {
-        const reason = assumeLoggedIn ? "Assume-logged-in" : "Non-interactive";
-        console.log(
-          `   ${colors.yellow("⚡")} [Auto] ${reason} mode — assuming ${provider.name} is ready.`,
-        );
+        //[[ Nobody is at a terminal to confirm, so the tab is primed and the real sign-in check
+        //   runs once setup ends (surveyAfterSetup). This line used to say "assuming X is ready"
+        //   for every provider: on 2026-12-07 a lane started that way with nine of eleven signed
+        //   out, and looked ready until its first jobs failed. ]]
+        if (!assumeLoggedIn)
+          console.log(
+            `   ${colors.yellow("⚡")} [Auto] Non-interactive mode — tab primed; sign-in is checked after setup.`,
+          );
         releaseExternalPage(page);
         continue;
       }
@@ -217,8 +223,28 @@ export async function runLoginSequence(context) {
   }
 
   if (rl) closeRl(rl);
+  if (isNonInteractive && !assumeLoggedIn)
+    surveyAfterSetup(context, providersToRun);
 
   console.log("\n=============================================");
   console.log("   Setup Complete. Active providers ready.");
   console.log("=============================================\n");
+}
+
+//[[ WHO IS ACTUALLY SIGNED IN, said once in the log after an unattended start. In the background,
+//   so the server is ready as soon as the tabs are primed; the same check GET /api/auth runs. ]]
+function surveyAfterSetup(context, providers) {
+  surveyAuth(context, providers)
+    .then((states) => {
+      const { notOk, line } = summariseAuth(states);
+      const log = notOk.length ? logger.warn : logger.info;
+      log.call(logger, `[Auth] ${line}`);
+      if (notOk.length)
+        console.log(
+          colors.yellow(
+            `   ⚠ Signed out or unclear: sign these in, then GET /api/auth to re-check.`,
+          ),
+        );
+    })
+    .catch((err) => logger.warn(`[Auth] startup check failed: ${err.message}`));
 }
