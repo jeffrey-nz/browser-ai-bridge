@@ -4,6 +4,7 @@ import { sessionLogger } from "./Logger.js";
 import { sessionPool } from "./Pool.js";
 import { LIMITS as TAB_LIMITS, capFor } from "./TabJanitor.js";
 import { logger } from "#utils/logger.js";
+import { emitFeed } from "../stats/feed.js";
 import { isInheritedPage } from "../browser/inherited.js";
 import { getSessionState, cleanupSession as cleanupStalls } from "../stalls.js";
 import {
@@ -333,6 +334,10 @@ export class SessionManager {
       turnCount: 0,
       createdAt: new Date(),
     });
+    emitFeed("session_opened", {
+      provider: providerId,
+      session: String(session.id).slice(0, 8),
+    });
 
     return session.id;
   }
@@ -379,6 +384,11 @@ export class SessionManager {
       cleanupStalls(sessionId);
       sessionLogger.finalize(session.logPath);
       this.registry.delete(sessionId);
+      emitFeed("session_closed", {
+        provider: session.providerId,
+        session: String(sessionId).slice(0, 8),
+        stalled: wasStalled,
+      });
       await this._recycleOrClose(session, wasStalled);
       return true;
     }

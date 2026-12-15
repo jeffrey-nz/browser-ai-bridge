@@ -1,5 +1,6 @@
 import { CHATGPT_LOCATORS } from "#ai/chatgpt/locators.js";
 import { GEMINI_LOCATORS } from "#ai/gemini/locators.js";
+import { geminiAppUrl } from "#ai/gemini/url.js";
 import { DEEPSEEK_LOCATORS } from "#ai/deepseek/locators.js";
 import { GROK_LOCATORS } from "#ai/grok/locators.js";
 import { COPILOT_LOCATORS } from "#ai/copilot/client/locators.js";
@@ -88,7 +89,7 @@ export const AUDIT_PROVIDERS = [
   },
   {
     name: "Gemini",
-    url: "https://gemini.google.com/app",
+    url: geminiAppUrl(),
     locators: GEMINI_LOCATORS,
     locatorsPath: "src/ai/gemini/locators.js",
     locatorsExport: "GEMINI_LOCATORS",
@@ -134,4 +135,6 @@ export const AUDIT_PROVIDERS = [
   generic("mistral"),
   generic("perplexity"),
   generic("muse"),
+  generic("duck"),
+  generic("longcat"),
 ];

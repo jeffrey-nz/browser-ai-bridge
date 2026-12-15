@@ -1,3 +1,4 @@
+import "./config/settingsPreload.js";
 import process from "node:process";
 import readline from "node:readline";
 import { pathToFileURL } from "node:url";
@@ -9,7 +10,14 @@ import {
 } from "./browser.js";
 import { startServer } from "./server.js";
 import { runLoginSequence } from "./startup/authSequence.js";
-import { parseEnabledProviders } from "./startup/providers.js";
+import { applyProviderSwitches } from "./config/applySettings.js";
+import { ensureDashboardTab, dashboardUrl } from "./startup/dashboardTab.js";
+import {
+  dashboardMode,
+  ensureDashboardWindow,
+  tileWindows,
+  watchWindows,
+} from "./startup/dashboardWindow.js";
 import { survivableRejection } from "./startup/survivableRejection.js";
 import {
   killZombieProcess,
@@ -21,7 +29,6 @@ import { sessionManager } from "./session/index.js";
 import { sessionPool } from "./session/Pool.js";
 import { startTabJanitor, stopTabJanitor } from "./session/TabJanitor.js";
 import { setupState } from "./setup/state.js";
-import { PROVIDER_CONFIG } from "./config/providers.js";
 import { logger } from "#utils/logger.js";
 
 const HOTKEY_HINT = "\x1b[2m  [R] Re-run provider setup  [Q] Quit\x1b[0m";
@@ -30,19 +37,14 @@ function printHotkeyHint() {
   if (process.stdout.isTTY) process.stdout.write(`\n${HOTKEY_HINT}\n`);
 }
 
+//[[ BROWSER_AI_PROVIDERS (a launcher's whitelist) and the dashboard's DISABLED_PROVIDERS
+//   both turn providers off; config/applySettings.js is the one place that combines them. ]]
 function applyProviderFilter() {
-  const enabled = parseEnabledProviders();
-  if (!enabled) return;
-  for (const [id, cfg] of Object.entries(PROVIDER_CONFIG)) {
-    cfg.disabled = !enabled.has(id);
-  }
+  applyProviderSwitches();
 }
 
 function resetProviders() {
-  for (const cfg of Object.values(PROVIDER_CONFIG)) {
-    cfg.disabled = false;
-  }
-  applyProviderFilter();
+  applyProviderSwitches();
 }
 
 async function init() {
@@ -112,9 +114,28 @@ async function init() {
   writePidFile(port);
   writeApiConfig(boundPort);
 
+  //[[ The dashboard opens with Chrome when the bridge launches it: its URL is handed to Chrome
+  //   (launcher/args.js) as an app window ("window", the default: startup/dashboardWindow.js
+  //   says why) or as the first tab ("tab"). The server is already listening, so the page
+  //   loads at once. ]]
+  const dashMode = dashboardMode();
+  if (dashMode !== "off") {
+    process.env.BRIDGE_START_URL = dashboardUrl(boundPort);
+    process.env.BRIDGE_START_AS_APP = dashMode === "window" ? "1" : "";
+  }
+
   const { context } = await connectToBrowser();
+  if (dashMode === "tab")
+    await ensureDashboardTab(context, dashboardUrl(boundPort));
+  if (dashMode === "window") {
+    const how = await ensureDashboardWindow(context, dashboardUrl(boundPort));
+    if (how !== "present") logger.info(`[Dashboard] window: ${how}`);
+    watchWindows(context, dashboardUrl(boundPort));
+  }
 
   await runLoginSequence(context);
+  if (dashMode === "window")
+    await tileWindows(context, dashboardUrl(boundPort)).catch(() => {});
 
   // Signal to the extension that all providers are confirmed and the bridge
   // is ready to accept task sessions.
