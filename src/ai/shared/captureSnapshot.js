@@ -17,8 +17,10 @@ import { log } from "#app/ui/log.js";
 const DATA_DRIVE = process.env.DATA_DRIVE || "/Volumes/External Drive";
 
 export function snapshotDir(cwd = process.cwd()) {
-  if (process.env.BRIDGE_SNAPSHOT_DIR) return path.resolve(process.env.BRIDGE_SNAPSHOT_DIR);
-  if (fs.existsSync(DATA_DRIVE)) return path.join(DATA_DRIVE, path.basename(cwd), "snapshots");
+  if (process.env.BRIDGE_SNAPSHOT_DIR)
+    return path.resolve(process.env.BRIDGE_SNAPSHOT_DIR);
+  if (fs.existsSync(DATA_DRIVE))
+    return path.join(DATA_DRIVE, path.basename(cwd), "snapshots");
   return path.resolve(cwd, "snapshots");
 }
 

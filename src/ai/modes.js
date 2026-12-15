@@ -60,7 +60,10 @@ export const PROVIDER_MODES = {
   // The new labels are matched beside the old ones, and AUTO accepts "Auto".
   gemini: {
     [AI_MODES.FAST]: { label: "Fast", match: /flash|everyday/i },
-    [AI_MODES.THINKING]: { label: "Thinking", match: /thinking|deeper analysis/i },
+    [AI_MODES.THINKING]: {
+      label: "Thinking",
+      match: /thinking|deeper analysis/i,
+    },
     [AI_MODES.PRO]: { label: "Pro", match: /\bpro\b|complex work/i },
     [AI_MODES.AUTO]: { label: "Auto", match: /flash|^auto\b/i },
   },

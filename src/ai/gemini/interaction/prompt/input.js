@@ -213,9 +213,7 @@ export async function injectGeminiText(page, text) {
 }
 
 export async function clickGeminiSend(page) {
-  const snackbar = page
-    .locator(GEMINI_SNACKBAR)
-    .last();
+  const snackbar = page.locator(GEMINI_SNACKBAR).last();
 
   await clickOrFallbackToEnter(
     page,

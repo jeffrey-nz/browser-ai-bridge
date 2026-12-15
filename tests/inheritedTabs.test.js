@@ -27,7 +27,11 @@ function fakePage(url, storage = {}) {
           storage[k] = v;
         },
       };
-      return new Function("sessionStorage", "k", `return (${fn.toString()})(k)`)(sessionStorage, key);
+      return new Function(
+        "sessionStorage",
+        "k",
+        `return (${fn.toString()})(k)`,
+      )(sessionStorage, key);
     },
     storage,
   };
@@ -36,7 +40,9 @@ function fakePage(url, storage = {}) {
 test("every non-provider tab open at connect is inherited, never a candidate", async () => {
   const stripe = fakePage("https://dashboard.stripe.com/payments");
   const blank = fakePage("about:blank");
-  const play = fakePage("https://play.google.com/console/u/0/developers/1/account");
+  const play = fakePage(
+    "https://play.google.com/console/u/0/developers/1/account",
+  );
   await classifyExistingPages([stripe, blank, play], providerForUrl);
   for (const p of [stripe, blank, play]) assert.equal(isInheritedPage(p), true);
 });
@@ -50,7 +56,9 @@ test("a provider-domain tab without the bridge's mark is inherited (someone else
 });
 
 test("a provider tab carrying the mark is proven ours and stays usable", async () => {
-  const ours = fakePage("https://gemini.google.com/app", { [BRIDGE_MARK_KEY]: "1" });
+  const ours = fakePage("https://gemini.google.com/app", {
+    [BRIDGE_MARK_KEY]: "1",
+  });
   const r = await classifyExistingPages([ours], providerForUrl);
   assert.equal(isInheritedPage(ours), false);
   assert.equal(r.provenOurs, 1);

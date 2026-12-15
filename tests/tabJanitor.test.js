@@ -460,10 +460,12 @@ test("copilot.com is Copilot (the host moved from copilot.microsoft.com; 2026-12
     "https://www.copilot.com/",
     "https://copilot.microsoft.com/",
     "https://www.bing.com/chat?q=x",
-  ]) assert.equal(providerForUrl(u), "copilot", u);
+  ])
+    assert.equal(providerForUrl(u), "copilot", u);
   for (const u of [
     "https://notcopilot.com/chat",
     "https://example.com/?next=https://copilot.com/chat",
     "https://www.bing.com/search?q=chat",
-  ]) assert.notEqual(providerForUrl(u), "copilot", u);
+  ])
+    assert.notEqual(providerForUrl(u), "copilot", u);
 });

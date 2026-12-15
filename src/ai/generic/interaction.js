@@ -14,6 +14,9 @@ import { classifyUploadError } from "#ai/shared/uploadOutcome.js";
 import { cleanAiResponse } from "#ai/shared/markdownCleaner.js";
 import { runPromptWorkflow } from "#ai/shared/promptWorkflow.js";
 import { DEFAULT_STABLE_POLLS } from "./specs.js";
+
+/** How long a capacity notice with no stated span holds a provider off (see limitError). */
+export const CAPACITY_HOLD_S = 900;
 import { detectLimitOnPage, describeLimit } from "#ai/shared/usageLimit.js";
 
 /**
@@ -129,16 +132,40 @@ export function makeInteraction(spec) {
 
   function limitError(blocked, what) {
     if (blocked && blocked.captcha) return captchaError(blocked);
-    const e = new Error(
-      blocked && blocked.seconds
-        ? describeLimit(spec.name, blocked.seconds, blocked.notice)
-        : `${spec.name} is over capacity (${what})`,
-    );
-    e.rateLimited = true;
     if (blocked && blocked.seconds) {
+      const e = new Error(
+        describeLimit(spec.name, blocked.seconds, blocked.notice),
+      );
+      e.rateLimited = true;
       e.cooldownSeconds = blocked.seconds;
       e.limitNotice = blocked.notice;
+      return e;
     }
+    //[[ A CAPACITY NOTICE THAT STATES NO SPAN STILL HOLDS THE PROVIDER OFF.
+    //
+    //   Before 2026-12-12 a spanless notice ("Too many people are chatting with
+    //   Kimi") carried no cooldownSeconds, so nothing was recorded and the
+    //   executor's back-off ladder (90s, 90s, 120s, 300s) re-asked the SAME
+    //   provider in a fresh chat every ~2 minutes. Measured on the laptop lane
+    //   that day: kimi met the notice at 12:30, 12:32, 12:34, 12:36, 12:40,
+    //   12:41 and 12:43 — an unbroken 13-minute wall — while the caller (a
+    //   comprehension run asking one provider at a time, 10-minute timeout)
+    //   timed out, asked kimi again "fixing", and lost twenty minutes per story.
+    //   An overload outlasts a two-minute retry, so the ladder could never win.
+    //
+    //   CAPACITY_HOLD_S is that measured wall rounded up. It is longer than the
+    //   ladder's whole budget (≤750s with jitter), so beyondBackoffReach skips
+    //   the ladder at once, and validateRequest 429s the next single-provider
+    //   ask until it clears — the caller moves to its next provider in seconds.
+    //   A notice that DOES state its span still uses the stated one above. ]]
+    const notice =
+      (blocked && blocked.notice) || `${spec.name} is over capacity`;
+    const e = new Error(
+      `${spec.name} is over capacity (${what}); held off ${Math.round(CAPACITY_HOLD_S / 60)} min`,
+    );
+    e.rateLimited = true;
+    e.cooldownSeconds = CAPACITY_HOLD_S;
+    e.limitNotice = notice;
     return e;
   }
 
@@ -202,7 +229,9 @@ export function makeInteraction(spec) {
             .filter(
               (n) => !nodes.some((other) => other !== n && other.contains(n)),
             )
-            .filter((n) => !(opts && opts.newOnly) || !n.hasAttribute(opts.attr))
+            .filter(
+              (n) => !(opts && opts.newOnly) || !n.hasAttribute(opts.attr),
+            )
             .map((n) => n.innerText || ""),
         { attr: BEFORE_SEND, newOnly },
       )
@@ -270,7 +299,9 @@ export function makeInteraction(spec) {
     //   a send that will not land, a poll that never settles) and wants the same answer:
     //   stop asking this provider for now. captchaGate also calls the owner to it when
     //   SOLVE_CAPTCHAS=owner (src/session/CaptchaHandoff.js). ]]
-    const captcha = await captchaGate(page, spec.id, spec.name).catch(() => null);
+    const captcha = await captchaGate(page, spec.id, spec.name).catch(
+      () => null,
+    );
     if (captcha) return captcha;
     //[[ A quota page can say so in its ADDRESS and nowhere in its text: kimi.ai's
     //   /membership/pricing?from=reason_quota_exceeded_chat is a pricing table. The
@@ -349,19 +380,7 @@ export function makeInteraction(spec) {
           //   empty composer until it timed out. ]]
           const hit = await checkRateLimitHit(page);
           if (hit && hit.captcha) throw captchaError(hit);
-          if (hit) {
-            const err = new Error(
-              hit && hit.seconds
-                ? describeLimit(spec.name, hit.seconds, hit.notice)
-                : `${spec.name} is over capacity`,
-            );
-            err.rateLimited = true;
-            if (hit && hit.seconds) {
-              err.cooldownSeconds = hit.seconds;
-              err.limitNotice = hit.notice;
-            }
-            throw err;
-          }
+          if (hit) throw limitError(hit, "answer withdrawn");
 
           //   A continuing thread's turn is not over while the site still shows
           //   its stop control: an agent can pause between bubbles for longer
@@ -485,21 +504,31 @@ export function makeInteraction(spec) {
         btn = first.locator(clear.remove);
       }
       if ((await btn.count()) === 0) {
-        logger.warn(`[${spec.name}] a stale attachment has no remove control; ${await thumbs.count()} left`);
+        logger.warn(
+          `[${spec.name}] a stale attachment has no remove control; ${await thumbs.count()} left`,
+        );
         break;
       }
-      await btn.first().click({ force: true, timeout: 2000 }).catch(() => {});
+      await btn
+        .first()
+        .click({ force: true, timeout: 2000 })
+        .catch(() => {});
       removed++;
       await page.waitForTimeout(150);
     }
-    if (removed) logger.info(`[${spec.name}] removed ${removed} stale attachment(s) from the composer`);
+    if (removed)
+      logger.info(
+        `[${spec.name}] removed ${removed} stale attachment(s) from the composer`,
+      );
     return removed;
   }
 
   async function sendPromptWithFile(page, filePath, text, label = "Visual QA") {
     logger.info(`[${spec.name}] Uploading ${filePath}`);
     await clearStaleAttachments(page).catch((err) =>
-      logger.warn(`[${spec.name}] clearing stale attachments failed: ${err.message}`),
+      logger.warn(
+        `[${spec.name}] clearing stale attachments failed: ${err.message}`,
+      ),
     );
     let imageAttached = false;
     let imageAttachedCause;

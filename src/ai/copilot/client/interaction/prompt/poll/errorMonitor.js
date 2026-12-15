@@ -11,7 +11,11 @@ export function createErrorMonitor() {
       //[[ A usage-limit banner ends the poll at once: no answer is coming, and
       //   validateAndExtractResponse (which runs next) records the cooldown. ]]
       if (await detectCopilotLimit(page)) {
-        log(colors.yellow("  (Copilot usage-limit notice on the page. Ending poll.)"));
+        log(
+          colors.yellow(
+            "  (Copilot usage-limit notice on the page. Ending poll.)",
+          ),
+        );
         return true;
       }
       const isError = await checkForCopilotError(page);

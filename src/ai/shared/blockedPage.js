@@ -42,7 +42,8 @@ const SIGNIN_SELECTORS = [
   '[data-testid*="login" i]',
 ].join(", ");
 
-const GUEST_CONTROL_NAME = /^\s*(log ?in|sign ?in|sign ?up|sign up for free)\s*$/i;
+const GUEST_CONTROL_NAME =
+  /^\s*(log ?in|sign ?in|sign ?up|sign up for free)\s*$/i;
 
 /** A composer on screen, and beside it a control asking the visitor to log in. */
 export async function isGuestPage(page) {
@@ -104,7 +105,9 @@ export async function diagnoseBlockedPage(page, now = Date.now()) {
   // No further diagnosis is needed while a composer is on screen, unless the page
   // is a guest's.
   if (await visible(page, COMPOSER_SELECTORS)) {
-    return (await isGuestPage(page)) ? { kind: "signedOut", guest: true } : null;
+    return (await isGuestPage(page))
+      ? { kind: "signedOut", guest: true }
+      : null;
   }
 
   const body = await page

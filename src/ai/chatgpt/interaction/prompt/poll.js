@@ -17,8 +17,7 @@ const API_EVERY_MS = 3000;
 
 /** The error a run fails with when a strategy list stops matching. */
 function domChangedError(which, snap) {
-  const list =
-    which === "user turn" ? CHATGPT_DOM.user : CHATGPT_DOM.assistant; // "assistant reply" / "assistant reply text"
+  const list = which === "user turn" ? CHATGPT_DOM.user : CHATGPT_DOM.assistant; // "assistant reply" / "assistant reply text"
   const err = new Error(
     `provider DOM changed: ${which} (none of: ${list.join(" | ")}; matched ${JSON.stringify(snap?.matched || {})}) — update src/ai/chatgpt/locators.js`,
   );

@@ -22,6 +22,11 @@ import pageInspectRouter from "./routes/page-inspect.js";
 import evaluateRouter from "./routes/evaluate.js";
 import clickRouter from "./routes/click.js";
 import waitForRouter from "./routes/wait-for.js";
+import {
+  pageRouter as dashboardPage,
+  apiRouter as dashboardApi,
+} from "./routes/dashboard.js";
+import providersRouter from "./routes/providers.js";
 import { eventBus } from "#web/eventBus.js";
 import { globalErrorHandler } from "./middleware/errorHandler.js";
 import { logger } from "#utils/logger.js";
@@ -52,6 +57,10 @@ app.use("/api/page-inspect", pageInspectRouter);
 app.use("/api/evaluate", evaluateRouter);
 app.use("/api/click", clickRouter);
 app.use("/api/wait-for", waitForRouter);
+app.use("/api/dashboard", dashboardApi);
+app.use("/dashboard", dashboardPage);
+app.get("/", (_req, res) => res.redirect("/dashboard"));
+app.use("/api/providers", providersRouter);
 
 app.get("/api/sync", (req, res) => {
   res.writeHead(200, {

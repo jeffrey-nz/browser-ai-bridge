@@ -50,5 +50,16 @@ export function getChromeArgs(port, userDataDir) {
     args.push("--window-position=-32000,-32000", "--window-size=1280,800");
   }
 
+  //[[ The page Chrome opens first: the bridge's dashboard (index.js sets this). A URL on
+  //   the command line becomes the first tab of the first window.
+  //   As an app window (BRIDGE_START_AS_APP), it has no tab strip and Chrome opens every other
+  //   tab in a normal window beside it (startup/dashboardWindow.js). ]]
+  if (process.env.BRIDGE_START_URL)
+    args.push(
+      process.env.BRIDGE_START_AS_APP
+        ? `--app=${process.env.BRIDGE_START_URL}`
+        : process.env.BRIDGE_START_URL,
+    );
+
   return args;
 }

@@ -38,7 +38,8 @@ const WIDGETS = [
 const TEXT_RE =
   /verify (?:that )?you(?:'|’| a)re (?:a )?human|verifying you are human|confirm (?:that )?you(?:'|’| a)re (?:a )?human|are you a robot|i(?:'|’)?m not a robot|complete the security check|slide to (?:verify|complete|unlock)|drag the slider|(?:solve|complete) (?:the|this) (?:captcha|puzzle|challenge)|人机验证|请完成安全验证|拖动滑块/i;
 
-const TITLE_RE = /^\s*(?:just a moment|attention required|security check|verify)/i;
+const TITLE_RE =
+  /^\s*(?:just a moment|attention required|security check|verify)/i;
 
 /** Which challenge a set of page signals shows → { kind, detail } or null. Pure. */
 export function classifyCaptcha(s) {
@@ -50,20 +51,39 @@ export function classifyCaptcha(s) {
   if (unsolved) {
     for (const f of frames) {
       if (!FRAME_RE.test(f)) continue;
-      if (/hcaptcha/i.test(f)) return { kind: "hCaptcha", detail: "hCaptcha frame on screen" };
-      if (/challenges\.cloudflare/i.test(f)) return { kind: "Turnstile", detail: "Cloudflare challenge frame on screen" };
-      if (/recaptcha/i.test(f)) return { kind: "reCAPTCHA", detail: "reCAPTCHA frame on screen" };
-      if (/arkose|funcaptcha/i.test(f)) return { kind: "Arkose", detail: "Arkose puzzle frame on screen" };
-      return { kind: "captcha", detail: `challenge frame on screen (${f.slice(0, 80)})` };
+      if (/hcaptcha/i.test(f))
+        return { kind: "hCaptcha", detail: "hCaptcha frame on screen" };
+      if (/challenges\.cloudflare/i.test(f))
+        return {
+          kind: "Turnstile",
+          detail: "Cloudflare challenge frame on screen",
+        };
+      if (/recaptcha/i.test(f))
+        return { kind: "reCAPTCHA", detail: "reCAPTCHA frame on screen" };
+      if (/arkose|funcaptcha/i.test(f))
+        return { kind: "Arkose", detail: "Arkose puzzle frame on screen" };
+      return {
+        kind: "captcha",
+        detail: `challenge frame on screen (${f.slice(0, 80)})`,
+      };
     }
     for (const w of widgets) {
-      if (/aliyun|nc_1|nc-container/i.test(w)) return { kind: "slider", detail: "slider puzzle on screen" };
-      if (/turnstile|challenge/i.test(w)) return { kind: "Turnstile", detail: "Cloudflare challenge on screen" };
-      return { kind: "captcha", detail: `captcha widget on screen (${w.slice(0, 60)})` };
+      if (/aliyun|nc_1|nc-container/i.test(w))
+        return { kind: "slider", detail: "slider puzzle on screen" };
+      if (/turnstile|challenge/i.test(w))
+        return { kind: "Turnstile", detail: "Cloudflare challenge on screen" };
+      return {
+        kind: "captcha",
+        detail: `captcha widget on screen (${w.slice(0, 60)})`,
+      };
     }
   }
 
-  if (TITLE_RE.test(s.title || "")) return { kind: "challenge page", detail: `page title "${String(s.title).slice(0, 60)}"` };
+  if (TITLE_RE.test(s.title || ""))
+    return {
+      kind: "challenge page",
+      detail: `page title "${String(s.title).slice(0, 60)}"`,
+    };
   for (const text of [s.dialogText, s.bodyText]) {
     const m = TEXT_RE.exec(text || "");
     if (m) return { kind: "challenge page", detail: `"${m[0]}"` };
@@ -78,7 +98,11 @@ async function readSignals(page, widgets) {
       const r = el.getBoundingClientRect();
       if (r.width < 40 || r.height < 30) return false;
       const st = getComputedStyle(el);
-      return st.visibility !== "hidden" && st.display !== "none" && Number(st.opacity) > 0.05;
+      return (
+        st.visibility !== "hidden" &&
+        st.display !== "none" &&
+        Number(st.opacity) > 0.05
+      );
     };
     const frames = [...document.querySelectorAll("iframe")]
       .filter((f) => !f.closest(".grecaptcha-badge") && shown(f))
@@ -86,7 +110,9 @@ async function readSignals(page, widgets) {
       .slice(0, 20);
     const widgets = [...document.querySelectorAll(sel)]
       .filter((el) => !el.closest(".grecaptcha-badge") && shown(el))
-      .map((el) => `${el.id || ""} ${typeof el.className === "string" ? el.className : ""}`.trim())
+      .map((el) =>
+        `${el.id || ""} ${typeof el.className === "string" ? el.className : ""}`.trim(),
+      )
       .slice(0, 10);
     const tokenEls = [
       ...document.querySelectorAll(
@@ -98,14 +124,21 @@ async function readSignals(page, widgets) {
     //   only the hidden response field). The field's own box is what is on screen: an empty
     //   field in a 300×65 container is an unsolved widget, one in a 0×0 box is invisible. ]]
     for (const t of tokenEls) {
-      if ((t.value || "").length || !t.parentElement || !shown(t.parentElement)) continue;
+      if ((t.value || "").length || !t.parentElement || !shown(t.parentElement))
+        continue;
       widgets.push(t.name.replace(/-response$/, ""));
     }
-    const dialogText = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')]
+    const dialogText = [
+      ...document.querySelectorAll(
+        '[role="dialog"], [role="alertdialog"], [aria-modal="true"]',
+      ),
+    ]
       .filter(shown)
       .map((d) => (d.innerText || "").slice(0, 400))
       .join("\n");
-    const composer = [...document.querySelectorAll('textarea, [contenteditable="true"]')].some(shown);
+    const composer = [
+      ...document.querySelectorAll('textarea, [contenteditable="true"]'),
+    ].some(shown);
     return {
       frames,
       widgets,

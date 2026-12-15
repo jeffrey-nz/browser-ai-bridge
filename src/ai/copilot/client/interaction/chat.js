@@ -17,9 +17,13 @@ import { captchaGate } from "../../../../session/CaptchaHandoff.js";
 //   and a debug dump — a setup failure, with no cooldown, so the next request opened a
 //   tab and found the same page. Asked first, it is a limit: recorded, and thrown as one. ]]
 async function throwIfLimited(page) {
-  const captcha = await captchaGate(page, "copilot", "Copilot").catch(() => null);
+  const captcha = await captchaGate(page, "copilot", "Copilot").catch(
+    () => null,
+  );
   if (captcha) {
-    const err = new Error(`Copilot: ${captcha.notice}. Held off for ${Math.ceil(captcha.seconds / 60)} min.`);
+    const err = new Error(
+      `Copilot: ${captcha.notice}. Held off for ${Math.ceil(captcha.seconds / 60)} min.`,
+    );
     err.rateLimited = true;
     err.captcha = captcha.captcha;
     err.cooldownSeconds = captcha.seconds;

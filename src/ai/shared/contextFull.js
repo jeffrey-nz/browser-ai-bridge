@@ -29,7 +29,8 @@ export async function detectContextFull(page) {
       for (const el of regions) {
         if (el.closest("[data-message-author-role], article")) continue;
         const text = (el.innerText || "").replace(/\s+/g, " ").trim();
-        if (text && text.length < 600 && re.test(text)) return text.slice(0, 200);
+        if (text && text.length < 600 && re.test(text))
+          return text.slice(0, 200);
       }
       return null;
     }, CONTEXT_FULL_RE.source)

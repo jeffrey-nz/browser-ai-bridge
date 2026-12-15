@@ -1,3 +1,5 @@
+import { recordTurn } from "../../../stats/turnLog.js";
+import { emitFeed } from "../../../stats/feed.js";
 import { sessionManager } from "../../../session/index.js";
 import { logger } from "#utils/logger.js";
 import { extractAndNormalize } from "#utils/responseParser.js";
@@ -56,14 +58,53 @@ export async function executeAskTurn(
   const attachmentPaths = images.length
     ? await saveImagesToTempFiles(images)
     : [];
+  const started = Date.now();
+  const who = {
+    provider: session.providerId,
+    session: String(session.id ?? "").slice(0, 8),
+    label,
+    chars: typeof prompt === "string" ? prompt.length : null,
+  };
+  emitFeed("turn_start", who);
   try {
-    return await runAskTurn(session, prompt, requestId, label, pollTimeoutMs, {
-      skipConstraint,
-      mode,
-      attachmentPaths,
-      projectDir,
-      yieldOnRateLimit,
+    const result = await runAskTurn(
+      session,
+      prompt,
+      requestId,
+      label,
+      pollTimeoutMs,
+      { skipConstraint, mode, attachmentPaths, projectDir, yieldOnRateLimit },
+    );
+    recordTurn(session.providerId, {
+      ok: true,
+      ms: Date.now() - started,
+      label,
     });
+    emitFeed("turn_end", {
+      ...who,
+      ok: true,
+      ms: Date.now() - started,
+      answerChars:
+        typeof result?.response === "string" ? result.response.length : null,
+    });
+    return result;
+  } catch (err) {
+    const error = String(err?.message ?? err)
+      .split("\n")[0]
+      .slice(0, 200);
+    recordTurn(session.providerId, {
+      ok: false,
+      ms: Date.now() - started,
+      label,
+      error,
+    });
+    emitFeed("turn_end", {
+      ...who,
+      ok: false,
+      ms: Date.now() - started,
+      error,
+    });
+    throw err;
   } finally {
     if (attachmentPaths.length) await cleanupTempFiles(attachmentPaths);
   }
@@ -234,15 +275,20 @@ async function runAskTurn(
     //   ran out threw away two working models. Measured 2026-09-24 — with gemini
     //   on cooldown, asking for mode "pro" and mode "thinking" were both refused
     //   in 0s, though neither had been throttled. ]]
-    if (
-      Number.isFinite(response.cooldownSeconds) &&
-      response.cooldownSeconds > 0
-    ) {
-      cooldownManager.trigger(
-        cooldownKey(session.providerId, session.mode),
-        response.cooldownSeconds,
-        response.limitNotice || response.reason,
-      );
+    //   A limit that states no span is recorded too, escalating one step per
+    //   limit met since the lane last answered (CooldownManager.noteLimit): the
+    //   client-side flat five minutes it replaces re-probed chatgpt 58 times in
+    //   one run. A suspension already recorded its own stated end; a signed-out
+    //   account is not a limit.
+    if (!response.signedOut && !response.suspended) {
+      cooldownManager.noteLimit(cooldownKey(session.providerId, session.mode), {
+        seconds:
+          Number.isFinite(response.cooldownSeconds) &&
+          response.cooldownSeconds > 0
+            ? response.cooldownSeconds
+            : null,
+        reason: response.limitNotice || response.reason,
+      });
     }
     //[[ YIELD RATHER THAN SLEEP, when somebody else can answer.
     //
@@ -412,6 +458,12 @@ async function runAskTurn(
     requestId,
     turnIndex,
   });
+
+  // It answered: whatever limit the lane was under has lifted, so the
+  // escalation restarts from its base (and a span that was only our guess is
+  // lifted now). Whether the answer is USABLE is the caller's verdict —
+  // POST /api/providers/:id/outcome — and is not touched here.
+  cooldownManager.noteAnswered(cooldownKey(session.providerId, session.mode));
 
   return {
     response: responseText,

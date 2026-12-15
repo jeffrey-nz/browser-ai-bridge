@@ -9,6 +9,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `duck` (duck.ai) and `longcat` (longcat.chat) as generic providers. Neither
+  needs an account: both answered a fenced-json prompt through `/api/ask`
+  signed out on 2026-12-12. Duck.ai offers six free models (its picker
+  defaulted to GPT-6 Luna); LongCat is Meituan's. Their 30,000-character prompt
+  limits are provisional until a long prompt is measured.
+- A one-button "what's new" splash over the composer (grok's "Grok is now more
+  powerful", 2026-12-12) is acknowledged once. A dialog that names terms,
+  consent, cookies, a plan, payment or sign-in still stops the turn, and
+  Accept, Agree and Continue are never pressed.
+- **Cooldowns remember.** `CooldownManager` writes every lane's cooldown, its
+  reason, the limit streak, strikes and benches to a small JSON file after each
+  change (`~/.browser-ai-bridge/cooldowns.json`; `COOLDOWN_STATE_FILE` names
+  another, `none` disables it) and reads it back at start-up, so a restart no
+  longer resets a provider known to be out for the afternoon to a five-minute
+  guess. A memory older than two hours is dropped on restore; a corrupt or
+  unwritable file is logged once and never stops the bridge. Nothing is written
+  under `NODE_ENV=test` unless a test names a file.
+- **A rate limit that states no span escalates** instead of recording nothing:
+  5 → 10 → 20 → 40 → 60 minutes, one step per limit met since the lane last
+  answered, reset by the first answer. A span the provider states still wins and
+  clears the streak. Measured cost of the gap, on a client that filled it with a
+  flat five minutes: chatgpt re-probed 58 times inside one 295-minute run.
+- **`POST /api/providers/:id/outcome`** `{ usable, reason?, mode? }`: a caller's
+  verdict on an answer, the one judgement the bridge cannot make itself. Three
+  unusable answers in a row bench the lane for 10 minutes, twice as long each
+  time it happens again (cap 2 h); one usable answer resets it. Callers on one
+  bridge now share one bench, and `/api/ping` shows it.
+- `GET /api/providers/cooldowns` (every lane, mode lanes included) and
+  `DELETE /api/providers/:id/cooldown[?mode=]` (lift it and forget the history).
+  The JS client gained `reportOutcome()`, `cooldowns()` and `clearCooldown()`.
+- `/api/ping`'s `providers.<id>` carries `cooldownReason`, `limitStreak`,
+  `strikes` and `benches`, with the same tri-state as `cooldown`.
+
+### Changed
+
+- A capacity notice that states no wait time (kimi's "Too many people are
+  chatting with Kimi") now holds the provider off for 15 minutes, which is
+  longer than the executor's whole back-off ladder. It used to set no cooldown,
+  so the same provider was asked again in a new chat about every 2 minutes.
+- A session that cannot be created because the provider is throttled (ChatGPT's
+  "Too many requests" is met while the fresh chat opens, so it arrives as a
+  thrown error, never as a rate-limited turn) answers **`429`** with
+  `rateLimited: true` and `retryAfter`, records the cooldown on the lane, and is
+  skipped by the tier chain — instead of a `500` that recorded nothing. Other
+  creation failures are the `500` they were.
+
+### Added (earlier)
+
 - `muse`: Meta's Muse (muse.ai) as a generic provider, **provisional**. Its
   account is a Meta Account; signing in from the bridge's Chrome stopped at a
   reCAPTCHA, so the signed-in chat page has not been read and its chat
@@ -17,6 +65,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   landing page correctly. No default list names it.
 
 ### Fixed
+
+- A composer that is present but covered by a dialog (a terms-of-service
+  prompt, a signed-out wall) now fails with a reason that names the dialog and
+  says when the page is signed out, for every provider. It used to fail as "the
+  composer holds 1 of N characters", which read like a typing bug. The check
+  (`composerCover.js`) needs both the element at the composer's centre to be
+  something else and a visible modal that does not contain the composer, so a
+  placeholder layer or a composer inside a dialog is never reported.
 
 - `npm test` runs on Windows. The script was `NODE_ENV=test node --test`, POSIX
   syntax that cmd.exe refuses ("'NODE_ENV' is not recognized"), so the suite

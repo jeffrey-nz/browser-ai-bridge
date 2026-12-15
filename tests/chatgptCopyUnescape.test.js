@@ -13,7 +13,11 @@ test("a plain-text JSON array copied with hard breaks and &#x20; parses again", 
   ].join("\n");
   assert.throws(() => JSON.parse(copied));
   const out = unescapeCopiedMarkdown(copied);
-  assert.deepEqual(JSON.parse(out), ["резервация", "настаняване", "къща за гости"]);
+  assert.deepEqual(JSON.parse(out), [
+    "резервация",
+    "настаняване",
+    "къща за гости",
+  ]);
 });
 
 test("a trailing space after the backslash is still a hard break", () => {
@@ -24,7 +28,7 @@ test("a trailing space after the backslash is still a hard break", () => {
 test("text without the serializer's marks is left exactly as it was", () => {
   for (const s of [
     '```json\n["a\\\\",\n"&#x20;"]\n```',
-    'The path is C:\\\nand that is all.',
+    "The path is C:\\\nand that is all.",
     '{"word": "hello"}',
     "",
   ]) {

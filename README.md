@@ -2,6 +2,24 @@
 
 A local REST API server that automates real browser sessions to interact with AI web interfaces. No API keys required — it logs into AI services as a normal user would and drives them programmatically via [Playwright](https://playwright.dev/) over the Chrome DevTools Protocol (CDP).
 
+## Quick start
+
+```bash
+git clone https://github.com/jeffrey-nz/browser-ai-bridge.git && cd browser-ai-bridge
+npm install && cp .env.example .env
+npm start          # opens Chrome: sign in to the AI sites you want, once
+```
+
+Then, from anything that can make an HTTP request:
+
+```bash
+curl -X POST http://localhost:3333/api/ask -H "Content-Type: application/json" \
+  -d '{ "provider": "gemini", "prompt": "Explain recursion in one sentence." }'
+```
+
+The sign-ins live in the bridge's own Chrome profile, so you do this once.
+[First-run setup](#first-run-setup) has the details and [API.md](API.md) the full API.
+
 ## Supported providers
 
 | Provider          | ID           | Prompt limit (chars) |
@@ -17,11 +35,16 @@ A local REST API server that automates real browser sessions to interact with AI
 | Mistral Le Chat   | `mistral`    | 100,000              |
 | Perplexity        | `perplexity` | 100,000              |
 | Meta Muse         | `muse`       | 100,000              |
+| Duck.ai           | `duck`       | 15,000               |
+| LongCat           | `longcat`    | 30,000               |
 
-The last six share one spec-driven implementation (`src/ai/generic/specs.js`).
-Muse is **provisional**: its account (a Meta Account) stopped at a reCAPTCHA
-before its chat page could be read, so its chat selectors are unverified and no
-default list names it. See its entry in `specs.js`.
+The last eight share one spec-driven implementation (`src/ai/generic/specs.js`).
+Muse's selectors were read off its signed-in page on 2026-12-05. It has no
+"new chat" (it is one continuing conversation), so every prompt must carry its
+own context; see its entry in `specs.js`. Duck.ai and LongCat need no account
+(both answered signed out on 2026-12-12). Duck.ai refuses a message over
+16,000 characters, so it suits short work (checks, validation); LongCat's
+30,000 is provisional.
 Set `BROWSER_AI_PROVIDERS=chatgpt,gemini` to start only some of them.
 
 ## How it works
@@ -37,6 +60,12 @@ at `MAX_TABS_PER_PROVIDER`, default 3). When you send a prompt, the server types
 it into the right tab, waits for the AI to finish generating, and returns the
 full response text.
 
+A provider that rate-limits is held off per model lane, for the span it states
+or an escalating guess when it states none, and the cooldowns survive a restart.
+Tell the bridge when an answer was unusable (`POST /api/providers/:id/outcome`)
+and it benches a lane that keeps doing that — see
+[API.md](API.md#provider-cooldowns).
+
 ## Requirements
 
 - **Node.js** >= 20
@@ -45,19 +74,7 @@ full response text.
 
 ## Installation
 
-### npm (recommended)
-
-```bash
-npm install browser-ai-bridge
-```
-
-Run directly without installing:
-
-```bash
-npx browser-ai-bridge
-```
-
-### From source
+### From source (recommended)
 
 ```bash
 git clone https://github.com/jeffrey-nz/browser-ai-bridge.git
@@ -65,6 +82,16 @@ cd browser-ai-bridge
 npm install
 cp .env.example .env
 ```
+
+### npm
+
+```bash
+npm install browser-ai-bridge
+npx browser-ai-bridge
+```
+
+The npm package lags behind this repository (it was last published as 1.0.0), so
+install from source for the current providers and fixes.
 
 ## Configuration
 
@@ -144,6 +171,27 @@ Anything that launches Chrome on this profile must pass `--password-store=basic 
 They choose the key the cookies are encrypted with, and a Chrome using another key loses the logins.
 The bridge never kills a Chrome that answers on the debugging port, and only touches tabs it stamped,
 so a tab opened by hand to sign in is safe.
+
+## Dashboard
+
+Open `http://127.0.0.1:<port>/dashboard`. The dashboard opens in a window of its own, so it stays in view while the bridge works the AI tabs:
+
+- **Its own window:** a provider tab has to be in front while its prompt is pasted and its answer is copied, so a dashboard that was one tab among them was hidden on every turn.
+  - When the bridge launches Chrome, the dashboard is an app window (`--app=`).
+  - When the bridge attaches to a Chrome that is already running, it opens the dashboard in a popup window, moving it out of the tab strip if it was a tab.
+  - Chrome never puts a new tab in either kind of window, so every AI tab opens in the normal window.
+- **Tiling:** the dashboard window is placed on the left of the screen and the AI tabs window on the right, each once. A window you move afterwards stays where you put it.
+- **Other modes:** set `DASHBOARD_TAB=tab` for the old first-tab behaviour, or `DASHBOARD_TAB=0` for no dashboard. Headless and offscreen Chrome always get a tab.
+
+The page shows:
+
+- **Live:** the turns being answered now, each with a running timer, and a feed of what the bridge does as it happens. The feed covers each question and answer with its time and length, failures with their error, sessions opening and closing, cooldowns, captchas and saved settings. It streams from `GET /api/dashboard/feed` (Server-Sent Events: the last 200 events, then each new one). The same events also go out on `GET /api/sync`. The rest of the page refreshes every five seconds, and at once when the feed reports a change.
+
+- **Machine:** free memory, swap, compressed pages (macOS), load, the bridge's Chrome (on macOS its footprint including compressed memory, not just resident size), the bridge process and tabs. Each figure turns amber or red when it is tight.
+- **AI sites:** for each provider, its last sign-in check, its recent answers and median answer time, its last turn (and error), sessions, tabs, cooldown and place in the fallback order. Each provider has an on/off switch. "Re-check sign-ins" runs `GET /api/auth`.
+- **Settings:** the fallback order (`PROVIDER_TIERS`), providers turned off, tab and pool limits, Chrome's renderer limit, timeouts and captcha handling. Each is marked **live** or **after restart**. They are saved to `~/.browser-ai-bridge/settings.json` (`BRIDGE_SETTINGS_FILE` to move it). An environment variable that is set wins over the saved value, and the page says so.
+
+A provider turned off here is skipped in every fallback chain. A request that names only that provider gets a 503 that says why, so the caller isn't answered by a different model. The data behind the page is `GET /api/dashboard`, and the settings are at `GET`/`PUT /api/dashboard/settings` (`{"changes": {"MAX_TABS_PER_PROVIDER": 2}}`).
 
 ## Usage
 

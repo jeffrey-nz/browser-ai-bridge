@@ -1,5 +1,6 @@
 import { PROVIDER_CONFIG } from "../../config/providers.js";
 import { cooldownManager } from "../../session/CooldownManager.js";
+import { disabledProviders } from "../../config/disabled.js";
 import { logger } from "#utils/logger.js";
 
 /**
@@ -53,9 +54,14 @@ export function resolveTiers(body) {
 
   const chain = named ?? [body.provider, ...defaultTiers()];
 
+  //[[ A provider turned off on the dashboard is dropped from every chain. A request
+  //   naming ONLY that provider ends up with an empty chain, and the route refuses it
+  //   (ask.js) rather than answering from a model the caller did not ask for. ]]
+  const off = disabledProviders();
   const seen = new Set();
   return chain.filter((id) => {
-    if (!id || !PROVIDER_CONFIG[id] || seen.has(id)) return false;
+    if (!id || !PROVIDER_CONFIG[id] || seen.has(id) || off.has(id))
+      return false;
     seen.add(id);
     return true;
   });

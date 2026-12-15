@@ -30,7 +30,12 @@ const fakeSession = (id, { closed = false } = {}) => {
   const s = {
     id,
     page: { isClosed: () => closed },
-    engine: { closed: false, close: async () => { s.engine.closed = true; } },
+    engine: {
+      closed: false,
+      close: async () => {
+        s.engine.closed = true;
+      },
+    },
   };
   return s;
 };
@@ -74,7 +79,10 @@ test("a dead standby is skipped in favour of a live one behind it", () => {
   // than one back; skipping must not throw away a usable tab.
   const pool = inert(new SessionPool());
   const live = fakeSession("live");
-  pool.warmSessions.set("chatgpt", [fakeSession("dead", { closed: true }), live]);
+  pool.warmSessions.set("chatgpt", [
+    fakeSession("dead", { closed: true }),
+    live,
+  ]);
 
   assert.equal(pool.acquire("chatgpt"), live);
 });
@@ -87,7 +95,11 @@ test("every standby dead means a cold boot, and the pool is left empty", () => {
   ]);
 
   assert.equal(pool.acquire("chatgpt"), null);
-  assert.equal(pool.warmSessions.get("chatgpt").length, 0, "dead tabs must not stay pooled");
+  assert.equal(
+    pool.warmSessions.get("chatgpt").length,
+    0,
+    "dead tabs must not stay pooled",
+  );
 });
 
 test("an empty pool still cold boots without touching replenish", () => {
@@ -96,11 +108,17 @@ test("an empty pool still cold boots without touching replenish", () => {
   //   the same provider. The dead-standby path must not reintroduce that. ]]
   const pool = new SessionPool();
   let replenished = 0;
-  pool.replenish = async () => { replenished++; };
+  pool.replenish = async () => {
+    replenished++;
+  };
   pool.warmSessions.set("chatgpt", [fakeSession("dead", { closed: true })]);
 
   assert.equal(pool.acquire("chatgpt"), null);
-  assert.equal(replenished, 0, "discarding a dead standby must not warm a second tab");
+  assert.equal(
+    replenished,
+    0,
+    "discarding a dead standby must not warm a second tab",
+  );
 });
 
 test("a session with no page object is treated as usable, not discarded", () => {

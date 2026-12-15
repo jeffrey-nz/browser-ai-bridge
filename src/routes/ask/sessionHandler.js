@@ -1,4 +1,9 @@
 import { sessionManager } from "../../session/index.js";
+import {
+  cooldownManager,
+  cooldownKey,
+  RATE_LIMIT_TEXT_RE,
+} from "../../session/CooldownManager.js";
 
 export async function resolveSession(sessionId, provider, mode) {
   let session;
@@ -21,6 +26,33 @@ export async function resolveSession(sessionId, provider, mode) {
         };
       }
     } catch (err) {
+      //[[ THIS IS THE PATH CHATGPT'S THROTTLE ACTUALLY TAKES.
+      //   Its "Too many requests" is met while the fresh chat is being opened,
+      //   so it arrives as a thrown Error from startNewChat (err.rateLimited),
+      //   never as a rate-limited turn. Reported as a 500 "Failed to create
+      //   session", it recorded no cooldown: the next request opened another
+      //   tab against the same throttled account, and a caller had to pattern-
+      //   match the message to learn anything. It is a limit like any other —
+      //   recorded on the lane (escalating, since ChatGPT states no span) and
+      //   answered as a 429 that says how long. A signed-out or suspended
+      //   account is not a limit and keeps its own handling. ]]
+      const limited =
+        err.rateLimited === true || RATE_LIMIT_TEXT_RE.test(err.message || "");
+      if (limited && !err.signedOut && !err.suspended) {
+        const lane = cooldownKey(provider, mode);
+        const { seconds } = cooldownManager.noteLimit(lane, {
+          seconds: Number.isFinite(err.cooldownSeconds)
+            ? err.cooldownSeconds
+            : null,
+          reason: err.limitNotice || err.message,
+        });
+        return {
+          error: `Failed to create session: ${err.message}`,
+          status: 429,
+          rateLimited: true,
+          retryAfter: seconds,
+        };
+      }
       return { error: `Failed to create session: ${err.message}`, status: 500 };
     }
   }

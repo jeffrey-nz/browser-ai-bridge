@@ -136,21 +136,34 @@ test("uploadFileToGemini clicks the VISIBLE upload item when a hidden copy comes
   const clicked = [];
   const item = (name, visible) => ({
     ...makeLocator({ visible }),
-    click: async () => { if (!visible) throw new Error("mock: hidden"); clicked.push(name); },
-    dispatchEvent: async () => { clicked.push(name + " (dispatched)"); },
+    click: async () => {
+      if (!visible) throw new Error("mock: hidden");
+      clicked.push(name);
+    },
+    dispatchEvent: async () => {
+      clicked.push(name + " (dispatched)");
+    },
   });
   const hidden = item("hidden copy", false);
   const shown = item("visible item", true);
   const page = {
     ...makeMockPage(),
     locator: (selector) => {
-      if (/Upload & tools|upload file menu/i.test(selector)) return makeLocator({ visible: true });
-      if (/Upload files/.test(selector)) return { ...makeLocator({ visible: false }), all: async () => [hidden, shown] };
+      if (/Upload & tools|upload file menu/i.test(selector))
+        return makeLocator({ visible: true });
+      if (/Upload files/.test(selector))
+        return {
+          ...makeLocator({ visible: false }),
+          all: async () => [hidden, shown],
+        };
       return makeLocator({ visible: false });
     },
   };
   try {
-    await assert.rejects(() => uploadFileToGemini(page, filePath, {}), UploadOutcomeError);
+    await assert.rejects(
+      () => uploadFileToGemini(page, filePath, {}),
+      UploadOutcomeError,
+    );
     assert.deepEqual(clicked, ["visible item"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });

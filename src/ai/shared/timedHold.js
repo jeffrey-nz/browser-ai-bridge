@@ -13,14 +13,22 @@
 //   Read from status/alert regions only, never from inside a message, so an
 //   answer that says "try again in 5 minutes" does not bench its own provider. ]]
 
-const UNIT_SECONDS = { second: 1, sec: 1, minute: 60, min: 60, hour: 3600, hr: 3600 };
+const UNIT_SECONDS = {
+  second: 1,
+  sec: 1,
+  minute: 60,
+  min: 60,
+  hour: 3600,
+  hr: 3600,
+};
 const MAX_HOLD_SECONDS = 24 * 3600;
 
 /** Seconds stated by "try again in N minutes" (or hours/seconds), else null. */
 export function parseTryAgainSeconds(text) {
-  const m = /try again in\s+(?:about\s+)?(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/i.exec(
-    String(text || ""),
-  );
+  const m =
+    /try again in\s+(?:about\s+)?(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/i.exec(
+      String(text || ""),
+    );
   if (!m) return null;
   const unit = m[2].toLowerCase().replace(/s$/, "");
   const seconds = Number(m[1]) * (UNIT_SECONDS[unit] || 0);
@@ -39,7 +47,11 @@ export async function detectTimedHold(page) {
       for (const el of regions) {
         if (el.closest("[data-message-author-role], article")) continue;
         const text = (el.innerText || "").replace(/\s+/g, " ").trim();
-        if (text && text.length < 600 && /try again in\s+(?:about\s+)?\d+/i.test(text))
+        if (
+          text &&
+          text.length < 600 &&
+          /try again in\s+(?:about\s+)?\d+/i.test(text)
+        )
           return text.slice(0, 200);
       }
       return null;

@@ -35,7 +35,9 @@ const CLEAR_LOOKS = 2;
 const pending = new Map();
 
 export function captchaMode(env = process.env) {
-  const v = String(env.SOLVE_CAPTCHAS || "").trim().toLowerCase();
+  const v = String(env.SOLVE_CAPTCHAS || "")
+    .trim()
+    .toLowerCase();
   return ["owner", "1", "true", "yes", "on"].includes(v) ? "owner" : "off";
 }
 
@@ -67,13 +69,19 @@ export async function captchaGate(page, providerId, providerName = providerId) {
   const id = String(providerId || "").toLowerCase();
 
   if (captchaMode() !== "owner") {
-    const seconds = Math.round(minutes("CAPTCHA_OFF_COOLDOWN_MINUTES", 15) * 60);
+    const seconds = Math.round(
+      minutes("CAPTCHA_OFF_COOLDOWN_MINUTES", 15) * 60,
+    );
     logger.warn(
       `[Captcha] ${providerName} is showing a ${found.kind} (${found.detail}). Holding it off for ` +
         `${Math.round(seconds / 60)} min. Set SOLVE_CAPTCHAS=owner to be called to it instead.`,
     );
     cooldownManager.trigger(id, seconds, `a ${found.kind} is showing`);
-    return { seconds, notice: `a ${found.kind} is showing`, captcha: found.kind };
+    return {
+      seconds,
+      notice: `a ${found.kind} is showing`,
+      captcha: found.kind,
+    };
   }
 
   const h = handOver(page, id, providerName, found);
@@ -111,10 +119,18 @@ function handOver(page, id, providerName, found) {
     busy: false,
   };
   pending.set(id, h);
-  cooldownManager.trigger(id, waitS, `captcha: waiting for the owner (${found.kind})`);
+  cooldownManager.trigger(
+    id,
+    waitS,
+    `captcha: waiting for the owner (${found.kind})`,
+  );
   releaseToOwner(page).catch(() => {});
   page.bringToFront?.().catch(() => {});
-  notify(h, "needed", `${providerName} needs you: a ${found.kind} is showing. Its tab is in front.`);
+  notify(
+    h,
+    "needed",
+    `${providerName} needs you: a ${found.kind} is showing. Its tab is in front.`,
+  );
   h.timer = setInterval(() => watch(h).catch(() => {}), POLL_MS);
   h.timer.unref?.();
   return h;
@@ -149,18 +165,37 @@ function finish(h, outcome) {
     notify(h, "solved", `${name}: captcha cleared, back in the rotation.`);
   } else if (outcome === "timeout") {
     const s = Math.round(minutes("CAPTCHA_GIVEUP_MINUTES", 60) * 60);
-    cooldownManager.trigger(h.providerId, s, `captcha not solved in time (${h.kind})`);
-    notify(h, "timeout", `${name}: captcha not solved in time; held off for ${Math.round(s / 60)} min.`);
+    cooldownManager.trigger(
+      h.providerId,
+      s,
+      `captcha not solved in time (${h.kind})`,
+    );
+    notify(
+      h,
+      "timeout",
+      `${name}: captcha not solved in time; held off for ${Math.round(s / 60)} min.`,
+    );
   } else {
     // The owner closed the tab. Whether it was solved elsewhere cannot be told from here,
     // so the provider is tried again shortly, and a captcha still there is met afresh.
-    cooldownManager.trigger(h.providerId, 300, "captcha tab closed by the owner");
-    notify(h, "closed", `${name}: captcha tab was closed; trying it again in 5 min.`);
+    cooldownManager.trigger(
+      h.providerId,
+      300,
+      "captcha tab closed by the owner",
+    );
+    notify(
+      h,
+      "closed",
+      `${name}: captcha tab was closed; trying it again in 5 min.`,
+    );
   }
 }
 
 function notify(h, event, message) {
-  (event === "needed" || event === "timeout" ? logger.warn : logger.info).call(logger, `[Captcha] ${message}`);
+  (event === "needed" || event === "timeout" ? logger.warn : logger.info).call(
+    logger,
+    `[Captcha] ${message}`,
+  );
   eventBus.emit("sync_event", {
     type: "captcha",
     event,
@@ -170,7 +205,10 @@ function notify(h, event, message) {
   });
 
   // Only "needed" asks for the owner's attention on the desktop; the others are news.
-  if (process.platform === "darwin" && process.env.CAPTCHA_NOTIFY_DESKTOP !== "0") {
+  if (
+    process.platform === "darwin" &&
+    process.env.CAPTCHA_NOTIFY_DESKTOP !== "0"
+  ) {
     const script = [
       "on run argv",
       event === "needed"
@@ -178,10 +216,26 @@ function notify(h, event, message) {
         : "display notification (item 1 of argv) with title (item 2 of argv)",
       "end run",
     ];
-    execFile("osascript", [...script.flatMap((l) => ["-e", l]), message, "AI bridge: captcha"], () => {});
+    execFile(
+      "osascript",
+      [...script.flatMap((l) => ["-e", l]), message, "AI bridge: captcha"],
+      () => {},
+    );
     if (event === "needed") {
       const app = process.env.CAPTCHA_BROWSER_APP || "Google Chrome";
-      execFile("osascript", ["-e", "on run argv", "-e", "tell application (item 1 of argv) to activate", "-e", "end run", app], () => {});
+      execFile(
+        "osascript",
+        [
+          "-e",
+          "on run argv",
+          "-e",
+          "tell application (item 1 of argv) to activate",
+          "-e",
+          "end run",
+          app,
+        ],
+        () => {},
+      );
     }
   }
 
@@ -196,7 +250,9 @@ function notify(h, event, message) {
         Tags: event === "needed" ? "warning" : "white_check_mark",
       },
       signal: AbortSignal.timeout(5000),
-    }).catch((e) => logger.warn(`[Captcha] CAPTCHA_NOTIFY_URL failed: ${e.message}`));
+    }).catch((e) =>
+      logger.warn(`[Captcha] CAPTCHA_NOTIFY_URL failed: ${e.message}`),
+    );
   }
 
   const cmd = process.env.CAPTCHA_NOTIFY_CMD;
@@ -215,7 +271,9 @@ function notify(h, event, message) {
           CAPTCHA_MESSAGE: message,
         },
       },
-      (err) => err && logger.warn(`[Captcha] CAPTCHA_NOTIFY_CMD failed: ${err.message}`),
+      (err) =>
+        err &&
+        logger.warn(`[Captcha] CAPTCHA_NOTIFY_CMD failed: ${err.message}`),
     );
   }
 }

@@ -4,9 +4,7 @@ export function getPollLocators(page) {
     stopBtn: page
       .locator('button[aria-label*="Stop"], [data-testid="stop-button"]')
       .last(),
-    snackbar: page
-      .locator(GEMINI_SNACKBAR)
-      .last(),
+    snackbar: page.locator(GEMINI_SNACKBAR).last(),
     lastResponse: page.locator("model-response, response-container").last(),
   };
 }
