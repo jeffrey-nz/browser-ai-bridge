@@ -11,6 +11,7 @@ import {
   logFallback,
   anyRateLimited,
 } from "./ask/tiers.js";
+import { disabledProviders } from "../config/disabled.js";
 import { sendSuccess, sendError } from "../middleware/respond.js";
 import { logger } from "#utils/logger.js";
 import { eventBus } from "#web/eventBus.js";
@@ -50,7 +51,18 @@ router.post("/", async (req, res, next) => {
   //   as "Missing provider or sessionId". Second bug of this exact shape: the
   //   chain resolver was unit-tested and the thing CONSUMING it was not, so
   //   both times the tests were green and the bridge answered nothing. ]]
-  const head = provider ?? tiers[0];
+  //   The head is the chain's first tier when there is a chain: the named provider
+  //   may have been dropped from it for being turned off (tiers.js).
+  const head = tiers[0] ?? provider;
+  if (!sessionId && head && disabledProviders().has(head)) {
+    return sendError(
+      res,
+      503,
+      `${head} is turned off in the bridge's settings (dashboard → Preference).`,
+      {},
+      requestId,
+    );
+  }
   const v = validateRequest(req, sessionId, head, { skipCooldown: chained });
   if (!v.valid) {
     if (v.retryAfter) res.set("Retry-After", String(v.retryAfter));

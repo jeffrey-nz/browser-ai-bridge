@@ -230,6 +230,24 @@ test("a send that fails behind a capacity modal is reported as rateLimited, not 
   );
 });
 
+test("a spanless capacity notice carries a hold longer than the executor's whole back-off ladder", async () => {
+  const { CAPACITY_HOLD_S } = await import("../src/ai/generic/interaction.js");
+  const { clickSend } = makeInteraction(GENERIC_SPECS.kimi);
+  const page = pageSaying("Too many people are chatting with Kimi right now.");
+  // The ladder is 90+90+120+300s with up to +25% jitter: 750s at most. A hold
+  // shorter than that would let the ladder re-ask kimi every ~2 minutes, which
+  // is the 2026-12-12 wall this pins against.
+  const ladderMaxS = (90 + 90 + 120 + 300) * 1.25;
+  await assert.rejects(
+    () => clickSend(page),
+    (e) =>
+      e.rateLimited === true &&
+      e.cooldownSeconds === CAPACITY_HOLD_S &&
+      CAPACITY_HOLD_S > ladderMaxS &&
+      typeof e.limitNotice === "string",
+  );
+});
+
 test("a send that fails with NO capacity notice still surfaces the original error", async () => {
   const { clickSend } = makeInteraction(GENERIC_SPECS.kimi);
   const page = pageSaying("nothing wrong here");

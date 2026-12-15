@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `duck` (duck.ai) and `longcat` (longcat.chat) as generic providers. Neither
+  needs an account: both answered a fenced-json prompt through `/api/ask`
+  signed out on 2026-12-12. Duck.ai offers six free models (its picker
+  defaulted to GPT-6 Luna); LongCat is Meituan's. Their 30,000-character prompt
+  limits are provisional until a long prompt is measured.
+- A one-button "what's new" splash over the composer (grok's "Grok is now more
+  powerful", 2026-12-12) is acknowledged once. A dialog that names terms,
+  consent, cookies, a plan, payment or sign-in still stops the turn, and
+  Accept, Agree and Continue are never pressed.
+
+### Changed
+
+- A capacity notice that states no wait time (kimi's "Too many people are
+  chatting with Kimi") now holds the provider off for 15 minutes, which is
+  longer than the executor's whole back-off ladder. It used to set no cooldown,
+  so the same provider was asked again in a new chat about every 2 minutes.
+
+### Added (earlier)
+
 - `muse`: Meta's Muse (muse.ai) as a generic provider, **provisional**. Its
   account is a Meta Account; signing in from the bridge's Chrome stopped at a
   reCAPTCHA, so the signed-in chat page has not been read and its chat
