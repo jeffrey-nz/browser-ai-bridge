@@ -29,7 +29,6 @@ import {
 import providersRouter from "./routes/providers.js";
 import { eventBus } from "#web/eventBus.js";
 import { globalErrorHandler } from "./middleware/errorHandler.js";
-import "express-async-errors";
 import { logger } from "#utils/logger.js";
 
 export const app = express();

@@ -48,7 +48,17 @@ test("a sweep that never finishes cannot hold stop forever", async () => {
     intervalMs: 1e9,
   });
   sweep({ manager: {}, pool: {}, getContext: never, log: quietLog });
+  // stopTabJanitor's give-up timer is unref'd on purpose (it must never keep the
+  // bridge alive). Here it is the only thing pending, so without a ref'd handle
+  // node:test sees an empty event loop and cancels the test mid-await. It passed
+  // before the 2026-11 dependency upgrade only because something else kept the
+  // loop open.
+  const keepAlive = setInterval(() => {}, 1000);
   const t0 = Date.now();
-  await stopTabJanitor({ waitMs: 50 });
+  try {
+    await stopTabJanitor({ waitMs: 50 });
+  } finally {
+    clearInterval(keepAlive);
+  }
   assert.ok(Date.now() - t0 < 1000, "stop gave up waiting after waitMs");
 });
