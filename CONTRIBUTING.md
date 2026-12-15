@@ -65,7 +65,7 @@ streaming) gets its own implementation:
 
 - Keep PRs focused: one concern per PR
 - Include a CHANGELOG entry under `[Unreleased]`
-- Run what CI runs: `npx prettier --check "src/**/*.js" "tests/**/*.js" "scripts/**"`, `npm test`, `npm run check:reachable` and `npm run check:docs`
+- Run what CI runs: `npx prettier --check "src/**/*.js" "tests/**/*.js" "scripts/**"`, `npm run lint`, `npm test`, `npm run check:reachable` and `npm run check:docs`
 - If you're fixing a broken selector for a specific provider, mention which provider, which step failed, and briefly how you found the correct selector
 
 ## Releasing

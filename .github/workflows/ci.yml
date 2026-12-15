@@ -6,18 +6,31 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR replaces the run in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-and-test:
-    name: Lint & Unit Tests
+    name: Lint & Unit Tests (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 20 is the floor in package.json "engines" (and .nvmrc); 22 and 24 are the LTS lines in use.
+        node: ["20", "22", "24"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: ${{ matrix.node }}
           cache: "npm"
 
       - name: Install dependencies
@@ -25,6 +38,9 @@ jobs:
 
       - name: Check formatting
         run: npx prettier --check "src/**/*.js" "tests/**/*.js" "scripts/**"
+
+      - name: Lint
+        run: npm run lint
 
       - name: Run unit tests
         run: npm test
