@@ -12,7 +12,9 @@ export function geminiAppUrl(env = process.env) {
 
 // A fresh chat, for any account: /app or /u/N/app, with or without a query.
 export function isFreshGeminiUrl(url) {
-  return /^https:\/\/gemini\.google\.com\/(u\/\d+\/)?app(\?.*)?$/.test(url || "");
+  return /^https:\/\/gemini\.google\.com\/(u\/\d+\/)?app(\?.*)?$/.test(
+    url || "",
+  );
 }
 
 // Is this tab signed in as GEMINI_ACCOUNT? Gemini names the account in the

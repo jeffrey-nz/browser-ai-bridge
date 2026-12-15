@@ -7,8 +7,7 @@ export async function startNewChat(page) {
   // If already on the Gemini app root, the tab is already a blank slate — skip
   // navigation to avoid creating a new conversation entry in the sidebar.
   const url = page.url();
-  const isAlreadyFresh =
-    isFreshGeminiUrl(url) && (await onGeminiAccount(page));
+  const isAlreadyFresh = isFreshGeminiUrl(url) && (await onGeminiAccount(page));
 
   if (!isAlreadyFresh) {
     log(`\n🧹 Starting a new chat context...`);

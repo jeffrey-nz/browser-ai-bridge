@@ -13,11 +13,7 @@ import { geminiAppUrl } from "./url.js";
 
 export class GeminiProvider extends BaseProvider {
   constructor() {
-    super(
-      "Gemini",
-      (url) => url.includes("gemini.google.com"),
-      geminiAppUrl(),
-    );
+    super("Gemini", (url) => url.includes("gemini.google.com"), geminiAppUrl());
   }
 
   async startNewChat() {

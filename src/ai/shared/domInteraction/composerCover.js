@@ -166,8 +166,8 @@ export async function dismissAnnouncement(page, locator) {
       if (!m) return null;
       return {
         text: (m.innerText || "").replace(/\s+/g, " ").slice(0, 2000),
-        buttons: [...m.querySelectorAll("button, [role='button']")].map(
-          (b) => (b.innerText || b.getAttribute("aria-label") || "").trim(),
+        buttons: [...m.querySelectorAll("button, [role='button']")].map((b) =>
+          (b.innerText || b.getAttribute("aria-label") || "").trim(),
         ),
       };
     })
@@ -175,7 +175,9 @@ export async function dismissAnnouncement(page, locator) {
   const name = pickAcknowledge(d);
   if (!name) return false;
   const modal = page
-    .locator('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]')
+    .locator(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]',
+    )
     .first();
   await modal
     .getByRole("button", { name, exact: true })

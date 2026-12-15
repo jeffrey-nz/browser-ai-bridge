@@ -133,7 +133,9 @@ export function makeInteraction(spec) {
   function limitError(blocked, what) {
     if (blocked && blocked.captcha) return captchaError(blocked);
     if (blocked && blocked.seconds) {
-      const e = new Error(describeLimit(spec.name, blocked.seconds, blocked.notice));
+      const e = new Error(
+        describeLimit(spec.name, blocked.seconds, blocked.notice),
+      );
       e.rateLimited = true;
       e.cooldownSeconds = blocked.seconds;
       e.limitNotice = blocked.notice;
@@ -156,7 +158,8 @@ export function makeInteraction(spec) {
     //   the ladder at once, and validateRequest 429s the next single-provider
     //   ask until it clears — the caller moves to its next provider in seconds.
     //   A notice that DOES state its span still uses the stated one above. ]]
-    const notice = (blocked && blocked.notice) || `${spec.name} is over capacity`;
+    const notice =
+      (blocked && blocked.notice) || `${spec.name} is over capacity`;
     const e = new Error(
       `${spec.name} is over capacity (${what}); held off ${Math.round(CAPACITY_HOLD_S / 60)} min`,
     );

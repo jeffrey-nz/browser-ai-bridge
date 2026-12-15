@@ -142,14 +142,29 @@ test("a dialog that mentions terms, consent or a plan is never acknowledged", ()
 });
 
 test("Accept, Agree and Continue are never pressed, even on a harmless-looking dialog", () => {
-  assert.equal(pickAcknowledge({ text: "Welcome back", buttons: ["Accept"] }), null);
-  assert.equal(pickAcknowledge({ text: "Welcome back", buttons: ["Continue"] }), null);
-  assert.equal(pickAcknowledge({ text: "Welcome back", buttons: ["I agree", "Close"] }), null);
-  assert.equal(pickAcknowledge({ text: "Welcome back", buttons: ["Upgrade", "Not now"] }), null);
+  assert.equal(
+    pickAcknowledge({ text: "Welcome back", buttons: ["Accept"] }),
+    null,
+  );
+  assert.equal(
+    pickAcknowledge({ text: "Welcome back", buttons: ["Continue"] }),
+    null,
+  );
+  assert.equal(
+    pickAcknowledge({ text: "Welcome back", buttons: ["I agree", "Close"] }),
+    null,
+  );
+  assert.equal(
+    pickAcknowledge({ text: "Welcome back", buttons: ["Upgrade", "Not now"] }),
+    null,
+  );
 });
 
 test("no buttons, or none with an acknowledgement's whole name, means nothing is pressed", () => {
   assert.equal(pickAcknowledge({ text: "Hello", buttons: [] }), null);
-  assert.equal(pickAcknowledge({ text: "Hello", buttons: ["Try the new model"] }), null);
+  assert.equal(
+    pickAcknowledge({ text: "Hello", buttons: ["Try the new model"] }),
+    null,
+  );
   assert.equal(pickAcknowledge(null), null);
 });

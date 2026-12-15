@@ -140,7 +140,11 @@ export async function clearAndType(page, inputBoxLocator, text, options = {}) {
   // See composerCover.js.
   let cover = await composerCover(inputBoxLocator);
   if (cover && (await dismissAnnouncement(page, inputBoxLocator))) {
-    log(colors.yellow(`   ↳ dismissed an announcement that covered the composer (${cover})`));
+    log(
+      colors.yellow(
+        `   ↳ dismissed an announcement that covered the composer (${cover})`,
+      ),
+    );
     await safeFocus(inputBoxLocator);
     cover = null;
   }
