@@ -66,6 +66,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The API now refuses requests from web pages. It bound to 127.0.0.1, but any
+  page open in a browser on the same machine could still POST a plain HTML form
+  to it, with no CORS preflight: `/api/devserver` runs its `command` through a
+  shell, and `/api/evaluate` runs a script in the signed-in Chrome. A request
+  whose `Origin` is not a loopback origin, or whose `Host` is not a loopback
+  name (DNS rebinding), now gets `403` before its body is read. Callers that
+  send no `Origin` (curl, the Node client, agents) and the dashboard are
+  unaffected. `BRIDGE_ALLOWED_HOSTS` adds hostnames for a proxy or tunnel.
 - `POST /api/devserver` with a `projectDir` that does not exist no longer
   crashes the bridge: the shell's spawn error had no listener. It now answers
   `400`, as does a missing body or an invalid `port`; a port sent as a string

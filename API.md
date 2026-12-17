@@ -22,6 +22,13 @@ Chrome DevTools Protocol — no provider APIs or keys are used.
 change the port with `PORT`. If the port is taken at startup, the server kills
 the process holding it and retries the same port.
 
+**Local callers only.** A request whose `Origin` header is not a loopback origin
+(`localhost`, `127.x.x.x`, `[::1]`), or whose `Host` header is not a loopback
+name, gets `403`. Programs that send no `Origin` (curl, the Node client) are
+unaffected; this stops web pages and DNS-rebinding pages from driving the
+bridge. `BRIDGE_ALLOWED_HOSTS` (comma-separated) adds hostnames, for a proxy or
+tunnel in front of it.
+
 **Bodies** are JSON (up to 50 MB, to allow images).
 
 **Success** responses are `200` with `success: true` and the endpoint's fields
