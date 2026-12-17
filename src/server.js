@@ -29,11 +29,14 @@ import {
 import providersRouter from "./routes/providers.js";
 import { eventBus } from "#web/eventBus.js";
 import { globalErrorHandler } from "./middleware/errorHandler.js";
+import { localOnly } from "./middleware/localOnly.js";
 import { logger } from "#utils/logger.js";
 
 export const app = express();
 
 app.use(helmet());
+// Before the body parsers, so a refused request is not read first.
+app.use(localOnly);
 
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
