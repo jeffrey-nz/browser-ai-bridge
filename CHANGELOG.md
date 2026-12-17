@@ -74,6 +74,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name (DNS rebinding), now gets `403` before its body is read. Callers that
   send no `Origin` (curl, the Node client, agents) and the dashboard are
   unaffected. `BRIDGE_ALLOWED_HOSTS` adds hostnames for a proxy or tunnel.
+- `POST /api/devserver` with a `projectDir` that does not exist no longer
+  crashes the bridge: the shell's spawn error had no listener. It now answers
+  `400`, as does a missing body or an invalid `port`; a port sent as a string
+  (`"5173"`) is used as a number instead of being concatenated into `51730`.
 - A composer that is present but covered by a dialog (a terms-of-service
   prompt, a signed-out wall) now fails with a reason that names the dialog and
   says when the page is signed out, for every provider. It used to fail as "the

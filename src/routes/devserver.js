@@ -92,9 +92,9 @@ async function findFreePort(preferred, attempts = 10) {
   );
 }
 
-async function waitForReady(port, timeoutMs = 45000) {
+async function waitForReady(port, timeoutMs = 45000, failed = () => false) {
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  while (Date.now() < deadline && !failed()) {
     try {
       const res = await fetch(`http://localhost:${port}`, {
         signal: AbortSignal.timeout(1000),
@@ -114,13 +114,27 @@ router.post("/", async (req, res) => {
     projectDir,
     command = "npm run dev",
     port: preferredPort = 5173,
-  } = req.body;
+  } = req.body ?? {};
 
-  if (!projectDir) return sendError(res, 400, "Missing projectDir");
+  if (!projectDir || typeof projectDir !== "string")
+    return sendError(res, 400, "Missing projectDir");
+  // spawn() with a cwd that does not exist emits an "error" event, which with no
+  // listener took the whole bridge down.
+  const isDir = await fs
+    .stat(projectDir)
+    .then((st) => st.isDirectory())
+    .catch(() => false);
+  if (!isDir)
+    return sendError(res, 400, `projectDir is not a directory: ${projectDir}`);
+
+  // A string port ("5173") made findFreePort concatenate: "51730", "51731", …
+  const basePort = Number(preferredPort);
+  if (!Number.isInteger(basePort) || basePort < 1 || basePort > 65535)
+    return sendError(res, 400, `Invalid port: ${preferredPort}`);
 
   let port;
   try {
-    port = await findFreePort(preferredPort);
+    port = await findFreePort(basePort);
   } catch (e) {
     return sendError(res, 503, e.message);
   }
@@ -152,8 +166,23 @@ router.post("/", async (req, res) => {
   };
   proc.stdout.on("data", pushLog);
   proc.stderr.on("data", pushLog);
+  let spawnError = null;
+  proc.on("error", (err) => {
+    spawnError = err;
+    logger.warn(`[DevServer] spawn failed: ${err.message}`);
+  });
 
-  const ready = await waitForReady(port);
+  const ready = await waitForReady(port, 45000, () => spawnError !== null);
+  if (spawnError) {
+    return sendError(
+      res,
+      500,
+      `Dev server failed to start: ${spawnError.message}`,
+      {
+        logs: logLines.join("").slice(-3000),
+      },
+    );
+  }
   if (!ready) {
     try {
       process.kill(-proc.pid, "SIGKILL");
