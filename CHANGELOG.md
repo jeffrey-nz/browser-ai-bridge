@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Gemini: a ```json reply is read from its source. Gemini now draws JSON as a
+  tree, and the visible text ("Tree { Copy path word : …") parsed as nothing,
+  so every JSON answer was retried and thrown away. The code element is read
+  when there is one, else the block's own "Copy code" button, caught in the
+  page without touching the clipboard.
 - A composer that is present but covered by a dialog (a terms-of-service
   prompt, a signed-out wall) now fails with a reason that names the dialog and
   says when the page is signed out, for every provider. It used to fail as "the
