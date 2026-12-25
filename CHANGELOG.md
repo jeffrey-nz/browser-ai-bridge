@@ -44,6 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Development dependencies only: `npm audit fix` moved four packages that
+  eslint pulls in (`cross-spawn` 7.0.6 → 7.1.2, `minimatch` 11.0.9 → 11.0.23,
+  `brace-expansion` 5.0.13 → 5.1.6, `@isaacs/nonrecursive-glob-match` 1.1.0 →
+  1.1.11). `package.json` is unchanged and nothing the bridge runs moved;
+  `npm audit` now finds nothing, with or without dev dependencies.
 - A capacity notice that states no wait time (kimi's "Too many people are
   chatting with Kimi") now holds the provider off for 15 minutes, which is
   longer than the executor's whole back-off ladder. It used to set no cooldown,
