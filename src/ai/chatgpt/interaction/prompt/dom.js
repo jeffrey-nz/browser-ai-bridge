@@ -182,6 +182,34 @@ export function stripCitationMarkup(text) {
     .trim();
 }
 
+//[[ A REPLY ALREADY SEEN IS NEVER THE ANSWER TO THE NEXT PROMPT.
+//
+//   "New" used to mean "not in the snapshot taken just before the send", and that
+//   snapshot can miss the previous reply two ways: a long thread unloads its old
+//   turns from the DOM, and the conversation API read can time out (id null, so
+//   every id is "new"). The old reply then came back as the answer, at once and
+//   for every later prompt. reader-scripts, 2026-12-26: one ChatGPT thread gave
+//   the same ten Welsh cards to 40 different questions. So a page also remembers
+//   the ids of the replies it has shown, and those are part of every baseline. ]]
+const SEEN_MAX = 500;
+
+export function rememberReplies(page, ids) {
+  const seen = new Set(page.__chatgptSeenIds || []);
+  for (const id of ids) if (id) seen.add(id);
+  page.__chatgptSeenIds = [...seen].slice(-SEEN_MAX);
+}
+
+/** Is this conversation-API reply one that was not there before the send? */
+export function isNewApiReply(api, baseline = {}) {
+  return !!(
+    api?.ok &&
+    api.id &&
+    api.id !== baseline.apiReplyId &&
+    !(baseline.assistantIds || []).includes(api.id) &&
+    api.text?.trim()
+  );
+}
+
 export const DOM_GRACE_MS = 30_000; // a sent prompt shows a user turn well inside this
 export const ASSISTANT_GRACE_MS = 120_000; // no reply element at all, this long after send
 export const STABLE_DONE = 4; // settled + Stop gone (polls of ~0.5 s)
@@ -223,8 +251,7 @@ export function decideChatGptPoll(st, snap, api, now) {
     if (st.stable >= STABLE_FORCE_DONE) return { done: true, source: "dom" };
   }
 
-  const apiNew =
-    api?.ok && api.id && api.id !== b.apiReplyId && api.text && api.text.trim();
+  const apiNew = isNewApiReply(api, b);
   if (apiNew && api.status === "finished_successfully") {
     // The page's backend has the finished reply. If the DOM can see it too, let
     // the DOM path finish it (it is about to); if the DOM cannot, that is the
@@ -270,11 +297,12 @@ export async function captureChatGptBaseline(page) {
     const api = await readChatGptConversationApi(page);
     if (api.ok) apiReplyId = api.id;
   }
+  rememberReplies(page, [...(snap?.assistantIds || []), apiReplyId]);
   return {
     turnCount: snap?.turnCount || 0,
     userCount: snap?.userCount || 0,
     assistantCount: snap?.assistantCount || 0,
-    assistantIds: snap?.assistantIds || [],
+    assistantIds: [...page.__chatgptSeenIds],
     apiReplyId,
   };
 }

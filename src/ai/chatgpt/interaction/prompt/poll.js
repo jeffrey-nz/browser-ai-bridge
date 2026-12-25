@@ -7,6 +7,7 @@ import {
   readChatGptDom,
   readChatGptConversationApi,
   decideChatGptPoll,
+  rememberReplies,
 } from "./dom.js";
 
 const RATE_LIMIT_SEL =
@@ -132,6 +133,10 @@ export async function waitForChatGptCompletion(
         if (snap.newReplyId) page.__chatgptReplyId = snap.newReplyId; // for the extractor
         if (verdict.domChanged) throw domChangedError(verdict.domChanged, snap);
         if (verdict.done) {
+          rememberReplies(page, [
+            snap.newReplyId,
+            verdict.source === "api" ? api.id : null,
+          ]);
           if (verdict.source === "api") {
             logger.warn(
               `[ChatGPT Poll] provider DOM changed: assistant reply (none of: ${CHATGPT_DOM.assistant.join(" | ")}) — answered from the conversation API instead. Update src/ai/chatgpt/locators.js.`,
