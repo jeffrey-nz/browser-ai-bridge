@@ -9,8 +9,8 @@ import {
 test("GEMINI_ACCOUNT picks the account by address", () => {
   assert.equal(geminiAppUrl({}), "https://gemini.google.com/app");
   assert.equal(
-    geminiAppUrl({ GEMINI_ACCOUNT: "a.b@gmail.com" }),
-    "https://gemini.google.com/app?authuser=a.b%40gmail.com",
+    geminiAppUrl({ GEMINI_ACCOUNT: "pro.account@example.com" }),
+    "https://gemini.google.com/app?authuser=pro.account%40example.com",
   );
 });
 
@@ -31,13 +31,16 @@ test("a fresh chat is /app or /u/N/app", () => {
 
 test("a tab on another account is not this account", async () => {
   const page = (label) => ({ evaluate: async () => label });
-  const env = { GEMINI_ACCOUNT: "jdick93@gmail.com" };
+  const env = { GEMINI_ACCOUNT: "pro.account@example.com" };
   assert.ok(
-    await onGeminiAccount(page("Google Account: J (jdick93@gmail.com)"), env),
+    await onGeminiAccount(
+      page("Google Account: J (pro.account@example.com)"),
+      env,
+    ),
   );
   assert.ok(
     !(await onGeminiAccount(
-      page("Google Account: J (jeffrey@jeffreydick.com)"),
+      page("Google Account: J (other.account@example.org)"),
       env,
     )),
   );

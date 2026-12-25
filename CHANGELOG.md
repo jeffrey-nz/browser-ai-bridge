@@ -44,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The example addresses in `tests/geminiUrl.test.js`, `.env.example` and one
+  comment in `src/ai/generic/specs.js` are placeholders on `example.com` and
+  `example.org`. No behaviour changes.
 - Development dependencies only: `npm audit fix` moved four packages that
   eslint pulls in (`cross-spawn` 7.0.6 → 7.1.2, `minimatch` 11.0.9 → 11.0.23,
   `brace-expansion` 5.0.13 → 5.1.6, `@isaacs/nonrecursive-glob-match` 1.1.0 →

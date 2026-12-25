@@ -475,7 +475,7 @@ export const GENERIC_SPECS = {
 
   //[[ META MUSE (muse.ai), READ OFF THE SIGNED-IN PAGE ON 2026-12-05.
   //   Muse is a Meta Account product (US 2026-09, Australia 2026-11-17, UK
-  //   2026-11-24): muse@gonglogic.com, no password. Signing in is a mailed code,
+  //   2026-11-24): an address on our own domain, no password. Signing in is a mailed code,
   //   then "Continue with your Meta Account", and for a new account Meta's
   //   checkpoints: a reCAPTCHA, a verification selfie, and a credit-card age
   //   check. All three are the owner's (he did them on 5 Dec), so a sign-out is
