@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  captureChatGptBaseline,
   decideChatGptPoll,
+  rememberReplies,
   stripCitationMarkup,
   DOM_GRACE_MS,
   ASSISTANT_GRACE_MS,
@@ -222,4 +224,50 @@ test("citation markers are stripped from API text", () => {
     stripCitationMarkup("Paris citeturn0search0 is big."),
     "Paris  is big.",
   );
+});
+
+/* 2026-12-26: one long thread handed the same reply back for 40 different prompts. */
+const oldReply = {
+  ok: true,
+  id: "old",
+  status: "finished_successfully",
+  text: "the previous answer",
+};
+const unseen = {
+  assistantCount: 0,
+  newReply: false,
+  newReplyId: null,
+  lastAssistantText: "",
+};
+
+test("an API reply seen on an earlier turn is not new when the baseline API read failed", () => {
+  const st = state({
+    baseline: { ...base, apiReplyId: null, assistantIds: ["old"] },
+  });
+  assert.deepEqual(decideChatGptPoll(st, snap(unseen), oldReply, 1000), {
+    done: false,
+  });
+  const next = { ...oldReply, id: "new", text: "this answer" };
+  assert.deepEqual(decideChatGptPoll(st, snap(unseen), next, 1500), {
+    done: true,
+    source: "api",
+    text: "this answer",
+  });
+});
+
+test("the baseline keeps replies the page has since unloaded", async () => {
+  const seenOnPage = (ids) => ({ assistantIds: ids, conversationId: null });
+  let ids = ["a", "b"];
+  const page = { evaluate: async () => seenOnPage(ids) };
+  assert.deepEqual((await captureChatGptBaseline(page)).assistantIds, [
+    "a",
+    "b",
+  ]);
+  rememberReplies(page, ["c", null]);
+  ids = [];
+  assert.deepEqual((await captureChatGptBaseline(page)).assistantIds, [
+    "a",
+    "b",
+    "c",
+  ]);
 });

@@ -1,6 +1,11 @@
 import { cleanAiResponse } from "#ai/shared/markdownCleaner.js";
 import { CHATGPT_DOM } from "../../locators.js";
-import { readChatGptConversationApi, stripCitationMarkup } from "./dom.js";
+import {
+  isNewApiReply,
+  readChatGptConversationApi,
+  rememberReplies,
+  stripCitationMarkup,
+} from "./dom.js";
 
 /**
  * Extract the markdown response using textContent on <pre><code> blocks.
@@ -290,13 +295,8 @@ export async function extractChatGptResponse(page) {
 
   const baseline = page.__chatgptBaseline || {};
   const api = await readChatGptConversationApi(page);
-  if (
-    api.ok &&
-    api.id &&
-    api.id !== baseline.apiReplyId &&
-    api.status === "finished_successfully" &&
-    api.text?.trim()
-  ) {
+  if (isNewApiReply(api, baseline) && api.status === "finished_successfully") {
+    rememberReplies(page, [api.id]);
     return stripCitationMarkup(api.text);
   }
 
@@ -366,7 +366,8 @@ export async function extractChatGptResponse(page) {
   }
 
   // A short reply the API has but has not marked finished yet, rather than none.
-  if (api.ok && api.id && api.id !== baseline.apiReplyId && api.text?.trim()) {
+  if (isNewApiReply(api, baseline)) {
+    rememberReplies(page, [api.id]);
     return stripCitationMarkup(api.text);
   }
 
