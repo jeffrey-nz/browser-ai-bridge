@@ -12,6 +12,7 @@ import { PROVIDERS_TO_LOGIN } from "../startup/providers.js";
 
 const router = express.Router();
 const SETTLE_MS = 5000;
+const DISMISS_MS = 700;
 
 async function stateOf(context, provider) {
   const page = await context.newPage();
@@ -40,7 +41,16 @@ async function stateOf(context, provider) {
         '[role="dialog"][aria-modal="true"], [role="alertdialog"], [role="dialog"][data-state="open"]',
       )
       .first();
-    if (await modal.isVisible({ timeout: 800 }).catch(() => false)) {
+    let covered = await modal.isVisible({ timeout: 800 }).catch(() => false);
+    //[[ AN ADVERT CLOSES ON ESCAPE; terms that must be accepted do not. 2026-12-27: Perplexity's "Computer is
+    //   available for you to try" made a signed-in account read as unknown all day. Once it is gone the page
+    //   behind is readable, so the checks below decide as usual. Nothing in the dialog is ever clicked. ]]
+    if (covered) {
+      await page.keyboard.press("Escape").catch(() => {});
+      await page.waitForTimeout(DISMISS_MS);
+      covered = await modal.isVisible({ timeout: 800 }).catch(() => true);
+    }
+    if (covered) {
       const title = (
         (await modal.getAttribute("aria-label").catch(() => null)) ||
         (await modal
