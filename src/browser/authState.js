@@ -1,4 +1,8 @@
-import { diagnoseBlockedPage } from "#ai/shared/blockedPage.js";
+import {
+  COMPOSER_SELECTORS,
+  diagnoseBlockedPage,
+  visible,
+} from "#ai/shared/blockedPage.js";
 import { detectCaptcha } from "#ai/shared/captcha.js";
 
 //[[ IS EACH PROVIDER SIGNED IN? Asked of a fresh tab of its own, for each one, because a
@@ -73,13 +77,7 @@ export async function stateOf(context, provider) {
         url,
         detail: diagnosis.guest ? "guest page" : "sign-in wall",
       };
-    const composer = await page
-      .locator(
-        'textarea, [contenteditable="true"], input[type="text"][placeholder]',
-      )
-      .first()
-      .isVisible({ timeout: 1500 })
-      .catch(() => false);
+    const composer = await visible(page, COMPOSER_SELECTORS);
     return composer
       ? { state: "signedIn", url }
       : { state: "unknown", url, detail: "no composer and no sign-in control" };

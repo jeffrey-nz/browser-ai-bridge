@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The sign-in check no longer reads Duck.ai as unreadable. The page keeps a
+  hidden search box ahead of its composer, and only the first box was looked at;
+  any box on screen now counts, for every provider.
 - Gemini: a ```json reply is read from its source. Gemini now draws JSON as a
   tree, and the visible text ("Tree { Copy path word : …") parsed as nothing,
   so every JSON answer was retried and thrown away. The code element is read

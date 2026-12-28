@@ -64,3 +64,17 @@ test("a dialog that stays decides nothing, and is named", async () => {
   assert.equal(got.state, "unknown");
   assert.match(got.detail, /Computer is available for you to try/);
 });
+
+//[[ Duck.ai, 2026-12-29: a hidden "Search chats" box comes before the composer. The first match is hidden, so only a
+//   locator narrowed to what is on screen finds the box a person types into. ]]
+test("a hidden box ahead of the composer does not hide the composer", async () => {
+  const { context } = contextWith({ escapeCloses: true });
+  const page = await context.newPage();
+  const plain = page.locator;
+  page.locator = (sel) =>
+    sel.includes("contenteditable") && !sel.includes("visible=true")
+      ? plain("nothing")
+      : plain(sel);
+  const got = await stateOf(context, provider);
+  assert.equal(got.state, "signedIn");
+});

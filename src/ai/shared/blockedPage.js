@@ -59,7 +59,8 @@ export async function isGuestPage(page) {
   return false;
 }
 
-const COMPOSER_SELECTORS =
+/** What a prompt can be typed into. */
+export const COMPOSER_SELECTORS =
   'textarea, [contenteditable="true"], input[type="text"][placeholder]';
 
 /** "suspended until October 1, 2026 09:21" / "banned until 2026-10-01 09:21" */
@@ -90,9 +91,11 @@ export function parseSuspensionSeconds(text, now = Date.now()) {
   return seconds;
 }
 
-const visible = (page, sel) =>
+//[[ ANY MATCH ON SCREEN COUNTS, NOT ONLY THE FIRST. Duck.ai keeps a hidden "Search chats" box ahead of its
+//   composer, so asking the first match alone read a working page as having no composer (2026-12-29). ]]
+export const visible = (page, sel) =>
   page
-    .locator(sel)
+    .locator(`${sel} >> visible=true`)
     .first()
     .isVisible({ timeout: 600 })
     .catch(() => false);
