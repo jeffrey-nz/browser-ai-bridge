@@ -90,8 +90,8 @@ npm install browser-ai-bridge
 npx browser-ai-bridge
 ```
 
-The npm package lags behind this repository (it was last published as 1.0.0), so
-install from source for the current providers and fixes.
+npm gets tagged releases. Install from source for anything the changelog lists as
+Unreleased.
 
 ## Configuration
 

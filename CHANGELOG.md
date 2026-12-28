@@ -7,13 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-28
+
+Update for the security fix: until now a web page open on the same machine could
+send commands to the bridge. Also new: a dashboard, three providers, cooldowns
+that survive a restart, and current versions of every dependency.
+
+### Security
+
+- The API now refuses requests from web pages. It bound to 127.0.0.1, but any
+  page open in a browser on the same machine could still POST a plain HTML form
+  to it, with no CORS preflight: `/api/devserver` runs its `command` through a
+  shell, and `/api/evaluate` runs a script in the signed-in Chrome. A request
+  whose `Origin` is not a loopback origin, or whose `Host` is not a loopback
+  name (DNS rebinding), now gets `403` before its body is read. Callers that
+  send no `Origin` (curl, the Node client, agents) and the dashboard are
+  unaffected. `BRIDGE_ALLOWED_HOSTS` adds hostnames for a proxy or tunnel.
+- The packages the bridge runs on are current (thanks to @marcelobregoli, #1):
+  Express 5, Helmet 8, Pino 10 and Playwright 1.65. `npm audit` finds nothing;
+  on the 2.0.0 lockfile it reports four packages, one of them critical.
+
 ### Added
 
+- **A dashboard** at `/dashboard`, in a window of its own: which providers are
+  signed in, what is being answered now, a live feed, the machine's memory, and
+  settings, with an on/off switch per provider. `DASHBOARD_TAB=0` turns it off.
+- `muse`: Meta's Muse (muse.ai) as a generic provider, one continuing
+  conversation in one tab. It needs a Meta Account.
+- Captchas are detected and hold the provider off. With `SOLVE_CAPTCHAS=owner`
+  the bridge brings the tab to you to solve; it never solves one itself.
+- `GEMINI_ACCOUNT` picks which signed-in Google account Gemini uses.
+- Startup logs who is signed in, and who is not and why, instead of assuming
+  every provider is ready.
 - `duck` (duck.ai) and `longcat` (longcat.chat) as generic providers. Neither
   needs an account: both answered a fenced-json prompt through `/api/ask`
   signed out on 2026-12-12. Duck.ai offers six free models (its picker
-  defaulted to GPT-6 Luna); LongCat is Meituan's. Their 30,000-character prompt
-  limits are provisional until a long prompt is measured.
+  defaulted to GPT-6 Luna); LongCat is Meituan's. Prompt
+  limits: 15,000 characters for Duck.ai, which refuses over 16,000, and a
+  provisional 30,000 for LongCat.
 - A one-button "what's new" splash over the composer (grok's "Grok is now more
   powerful", 2026-12-12) is acknowledged once. A dialog that names terms,
   consent, cookies, a plan, payment or sign-in still stops the turn, and
@@ -63,25 +94,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   skipped by the tier chain — instead of a `500` that recorded nothing. Other
   creation failures are the `500` they were.
 
-### Added (earlier)
-
-- `muse`: Meta's Muse (muse.ai) as a generic provider, **provisional**. Its
-  account is a Meta Account; signing in from the bridge's Chrome stopped at a
-  reCAPTCHA, so the signed-in chat page has not been read and its chat
-  selectors are role/ARIA guesses built to fail visibly (no match, a timeout)
-  rather than return the prompt. `/api/auth` already reads its signed-out
-  landing page correctly. No default list names it.
-
 ### Fixed
 
-- The API now refuses requests from web pages. It bound to 127.0.0.1, but any
-  page open in a browser on the same machine could still POST a plain HTML form
-  to it, with no CORS preflight: `/api/devserver` runs its `command` through a
-  shell, and `/api/evaluate` runs a script in the signed-in Chrome. A request
-  whose `Origin` is not a loopback origin, or whose `Host` is not a loopback
-  name (DNS rebinding), now gets `403` before its body is read. Callers that
-  send no `Origin` (curl, the Node client, agents) and the dashboard are
-  unaffected. `BRIDGE_ALLOWED_HOSTS` adds hostnames for a proxy or tunnel.
 - `POST /api/devserver` with a `projectDir` that does not exist no longer
   crashes the bridge: the shell's spawn error had no listener. It now answers
   `400`, as does a missing body or an invalid `port`; a port sent as a string
@@ -93,14 +107,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`composerCover.js`) needs both the element at the composer's centre to be
   something else and a visible modal that does not contain the composer, so a
   placeholder layer or a composer inside a dialog is never reported.
-
 - `npm test` runs on Windows. The script was `NODE_ENV=test node --test`, POSIX
   syntax that cmd.exe refuses ("'NODE_ENV' is not recognized"), so the suite
   never ran there. It is now `scripts/run-tests.mjs`, which sets `NODE_ENV=test`
   itself: the session modules must never load without it in a process that can
   reach the real browser, so the variable is no longer left to the caller's
   shell. All 464 tests pass on Windows.
-
 - A failing log transport no longer kills the bridge. `pino-pretty` runs in a
   worker thread through `thread-stream`; when that worker exits the stream emits
   `error`, and with no listener Node treats it as unhandled and ends the process.
@@ -110,7 +122,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once and a 24-chapter generation stalled. The transport is now built explicitly
   so an error listener can be attached, and a logging failure costs pretty
   printing rather than the service.
-
 - The session pool no longer hands out a standby tab that was closed while it
   sat pooled. A pooled session waits unlocked and unwatched, so its tab can be
   closed underneath it by the GC sweep, by TabJanitor's cap or by a browser
@@ -302,6 +313,7 @@ image attachments, a tab janitor, per-lane cooldowns, and a docs and code tidy-u
 - **DeepSeek**: Supports Fast / Expert (DeepThink R1) mode toggle audit step
 - **Gemini**: Supports Pro / Thinking / Fast model dropdown audit step
 
-[Unreleased]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/jeffrey-nz/browser-ai-bridge/releases/tag/v1.0.0
