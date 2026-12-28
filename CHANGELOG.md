@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A request that was waiting its turn when a site said it was out of quota no
   longer opens that site again: it is refused with a 429 and `retryAfter`.
   `POST /api/sessions` now honours a cooldown too.
+- ChatGPT: a reply the page has already shown is never returned as the answer to
+  the next prompt. In a long thread, where old turns leave the page, one old
+  reply could come back for every later question.
 
 ## [2.1.0] - 2026-12-28
 
