@@ -70,6 +70,11 @@ router.post("/", async (req, res, next) => {
     );
     return sendSuccess(res, { sessionId, maxPromptChars });
   } catch (err) {
+    if (err.alreadyHeld)
+      return sendError(res, 429, err.message, {
+        rateLimited: true,
+        retryAfter: err.cooldownSeconds,
+      });
     return sendError(res, 500, err.message);
   }
 });

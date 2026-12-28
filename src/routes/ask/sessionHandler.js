@@ -26,6 +26,13 @@ export async function resolveSession(sessionId, provider, mode) {
         };
       }
     } catch (err) {
+      if (err.alreadyHeld)
+        return {
+          error: `Failed to create session: ${err.message}`,
+          status: 429,
+          rateLimited: true,
+          retryAfter: err.cooldownSeconds,
+        };
       //[[ THIS IS THE PATH CHATGPT'S THROTTLE ACTUALLY TAKES.
       //   Its "Too many requests" is met while the fresh chat is being opened,
       //   so it arrives as a thrown Error from startNewChat (err.rateLimited),

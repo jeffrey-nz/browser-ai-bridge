@@ -3,6 +3,7 @@ import { createNewSession } from "./Creator.js";
 import { sessionLogger } from "./Logger.js";
 import { sessionPool } from "./Pool.js";
 import { LIMITS as TAB_LIMITS, capFor } from "./TabJanitor.js";
+import { cooldownManager, cooldownKey } from "./CooldownManager.js";
 import { logger } from "#utils/logger.js";
 import { emitFeed } from "../stats/feed.js";
 import { isInheritedPage } from "../browser/inherited.js";
@@ -31,6 +32,26 @@ const _creatingLocks = new Map(); // providerId → Promise
 //   caller sees what the first did. Latency is the point, not a cost: the cap
 //   means concurrent turns for one provider are meant to queue. ]]
 const _providerGates = new Map(); // providerId → tail of a promise chain
+
+//[[ A LIMIT FOUND WHILE A REQUEST WAITED ITS TURN APPLIES TO IT TOO. /ask looks at the
+//   cooldown before it queues here, and POST /api/sessions did not look at all, so each
+//   request already in the queue opened the site again and read the same notice. 2026-12-28:
+//   Copilot said "check back at 11:00am" and was opened four more times in four minutes, on
+//   a PC with no processor to spare. Asked at the head of the queue, one visit is enough.
+//   `alreadyHeld` tells the caller this is the known limit, not a new one to count. ]]
+export function refuseWhileHeld(providerId, mode) {
+  const cd = cooldownManager.check(cooldownKey(providerId, mode));
+  if (!cd.active) return;
+  const err = new Error(
+    `${providerId} is held off for ${cd.remainingSeconds}s` +
+      (cd.reason ? ` — ${cd.reason}` : ""),
+  );
+  err.rateLimited = true;
+  err.alreadyHeld = true;
+  err.cooldownSeconds = cd.remainingSeconds;
+  err.limitNotice = cd.reason ?? null;
+  throw err;
+}
 
 async function withProviderGate(providerId, fn) {
   const previous = _providerGates.get(providerId) ?? Promise.resolve();
@@ -114,9 +135,10 @@ export class SessionManager {
 
   async createSession(providerId, mode = null) {
     // The cap is only a cap if counting and creating cannot interleave.
-    return withProviderGate(providerId, () =>
-      this._createSessionLocked(providerId, mode),
-    );
+    return withProviderGate(providerId, () => {
+      refuseWhileHeld(providerId, mode);
+      return this._createSessionLocked(providerId, mode);
+    });
   }
 
   async _createSessionLocked(providerId, mode = null) {

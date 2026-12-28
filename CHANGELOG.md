@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so every JSON answer was retried and thrown away. The code element is read
   when there is one, else the block's own "Copy code" button, caught in the
   page without touching the clipboard.
+- A request that was waiting its turn when a site said it was out of quota no
+  longer opens that site again: it is refused with a 429 and `retryAfter`.
+  `POST /api/sessions` now honours a cooldown too.
 
 ## [2.1.0] - 2026-12-28
 
