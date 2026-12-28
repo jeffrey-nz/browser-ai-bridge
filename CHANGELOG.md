@@ -7,99 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.1.0] - 2026-12-28
-
-Update for the security fix: until now a web page open on the same machine could
-send commands to the bridge. Also new: a dashboard, three providers, cooldowns
-that survive a restart, and current versions of every dependency.
-
-### Security
-
-- The API now refuses requests from web pages. It bound to 127.0.0.1, but any
-  page open in a browser on the same machine could still POST a plain HTML form
-  to it, with no CORS preflight: `/api/devserver` runs its `command` through a
-  shell, and `/api/evaluate` runs a script in the signed-in Chrome. A request
-  whose `Origin` is not a loopback origin, or whose `Host` is not a loopback
-  name (DNS rebinding), now gets `403` before its body is read. Callers that
-  send no `Origin` (curl, the Node client, agents) and the dashboard are
-  unaffected. `BRIDGE_ALLOWED_HOSTS` adds hostnames for a proxy or tunnel.
-- The packages the bridge runs on are current (thanks to @marcelobregoli, #1):
-  Express 5, Helmet 8, Pino 10 and Playwright 1.65. `npm audit` finds nothing;
-  on the 2.0.0 lockfile it reports four packages, one of them critical.
-
 ### Added
 
-- **A dashboard** at `/dashboard`, in a window of its own: which providers are
-  signed in, what is being answered now, a live feed, the machine's memory, and
-  settings, with an on/off switch per provider. `DASHBOARD_TAB=0` turns it off.
-- `muse`: Meta's Muse (muse.ai) as a generic provider, one continuing
-  conversation in one tab. It needs a Meta Account.
-- Captchas are detected and hold the provider off. With `SOLVE_CAPTCHAS=owner`
-  the bridge brings the tab to you to solve; it never solves one itself.
-- `GEMINI_ACCOUNT` picks which signed-in Google account Gemini uses.
-- Startup logs who is signed in, and who is not and why, instead of assuming
-  every provider is ready.
-- `duck` (duck.ai) and `longcat` (longcat.chat) as generic providers. Neither
-  needs an account: both answered a fenced-json prompt through `/api/ask`
-  signed out on 2026-12-12. Duck.ai offers six free models (its picker
-  defaulted to GPT-6 Luna); LongCat is Meituan's. Prompt
-  limits: 15,000 characters for Duck.ai, which refuses over 16,000, and a
-  provisional 30,000 for LongCat.
-- A one-button "what's new" splash over the composer (grok's "Grok is now more
-  powerful", 2026-12-12) is acknowledged once. A dialog that names terms,
-  consent, cookies, a plan, payment or sign-in still stops the turn, and
-  Accept, Agree and Continue are never pressed.
-- **Cooldowns remember.** `CooldownManager` writes every lane's cooldown, its
-  reason, the limit streak, strikes and benches to a small JSON file after each
-  change (`~/.browser-ai-bridge/cooldowns.json`; `COOLDOWN_STATE_FILE` names
-  another, `none` disables it) and reads it back at start-up, so a restart no
-  longer resets a provider known to be out for the afternoon to a five-minute
-  guess. A memory older than two hours is dropped on restore; a corrupt or
-  unwritable file is logged once and never stops the bridge. Nothing is written
-  under `NODE_ENV=test` unless a test names a file.
-- **A rate limit that states no span escalates** instead of recording nothing:
-  5 → 10 → 20 → 40 → 60 minutes, one step per limit met since the lane last
-  answered, reset by the first answer. A span the provider states still wins and
-  clears the streak. Measured cost of the gap, on a client that filled it with a
-  flat five minutes: chatgpt re-probed 58 times inside one 295-minute run.
-- **`POST /api/providers/:id/outcome`** `{ usable, reason?, mode? }`: a caller's
-  verdict on an answer, the one judgement the bridge cannot make itself. Three
-  unusable answers in a row bench the lane for 10 minutes, twice as long each
-  time it happens again (cap 2 h); one usable answer resets it. Callers on one
-  bridge now share one bench, and `/api/ping` shows it.
-- `GET /api/providers/cooldowns` (every lane, mode lanes included) and
-  `DELETE /api/providers/:id/cooldown[?mode=]` (lift it and forget the history).
-  The JS client gained `reportOutcome()`, `cooldowns()` and `clearCooldown()`.
-- `/api/ping`'s `providers.<id>` carries `cooldownReason`, `limitStreak`,
-  `strikes` and `benches`, with the same tri-state as `cooldown`.
-
-### Changed
-
-- The example addresses in `tests/geminiUrl.test.js`, `.env.example` and one
-  comment in `src/ai/generic/specs.js` are placeholders on `example.com` and
-  `example.org`. No behaviour changes.
-- Development dependencies only: `npm audit fix` moved four packages that
-  eslint pulls in (`cross-spawn` 7.0.6 → 7.1.2, `minimatch` 11.0.9 → 11.0.23,
-  `brace-expansion` 5.0.13 → 5.1.6, `@isaacs/nonrecursive-glob-match` 1.1.0 →
-  1.1.11). `package.json` is unchanged and nothing the bridge runs moved;
-  `npm audit` now finds nothing, with or without dev dependencies.
-- A capacity notice that states no wait time (kimi's "Too many people are
-  chatting with Kimi") now holds the provider off for 15 minutes, which is
-  longer than the executor's whole back-off ladder. It used to set no cooldown,
-  so the same provider was asked again in a new chat about every 2 minutes.
-- A session that cannot be created because the provider is throttled (ChatGPT's
-  "Too many requests" is met while the fresh chat opens, so it arrives as a
-  thrown error, never as a rate-limited turn) answers **`429`** with
-  `rateLimited: true` and `retryAfter`, records the cooldown on the lane, and is
-  skipped by the tier chain — instead of a `500` that recorded nothing. Other
-  creation failures are the `500` they were.
+- `muse`: Meta's Muse (muse.ai) as a generic provider, **provisional**. Its
+  account is a Meta Account; signing in from the bridge's Chrome stopped at a
+  reCAPTCHA, so the signed-in chat page has not been read and its chat
+  selectors are role/ARIA guesses built to fail visibly (no match, a timeout)
+  rather than return the prompt. `/api/auth` already reads its signed-out
+  landing page correctly. No default list names it.
 
 ### Fixed
 
-- `POST /api/devserver` with a `projectDir` that does not exist no longer
-  crashes the bridge: the shell's spawn error had no listener. It now answers
-  `400`, as does a missing body or an invalid `port`; a port sent as a string
-  (`"5173"`) is used as a number instead of being concatenated into `51730`.
+- Gemini: a ```json reply is read from its source. Gemini now draws JSON as a
+  tree, and the visible text ("Tree { Copy path word : …") parsed as nothing,
+  so every JSON answer was retried and thrown away. The code element is read
+  when there is one, else the block's own "Copy code" button, caught in the
+  page without touching the clipboard.
 - A composer that is present but covered by a dialog (a terms-of-service
   prompt, a signed-out wall) now fails with a reason that names the dialog and
   says when the page is signed out, for every provider. It used to fail as "the
@@ -107,12 +30,14 @@ that survive a restart, and current versions of every dependency.
   (`composerCover.js`) needs both the element at the composer's centre to be
   something else and a visible modal that does not contain the composer, so a
   placeholder layer or a composer inside a dialog is never reported.
+
 - `npm test` runs on Windows. The script was `NODE_ENV=test node --test`, POSIX
   syntax that cmd.exe refuses ("'NODE_ENV' is not recognized"), so the suite
   never ran there. It is now `scripts/run-tests.mjs`, which sets `NODE_ENV=test`
   itself: the session modules must never load without it in a process that can
   reach the real browser, so the variable is no longer left to the caller's
   shell. All 464 tests pass on Windows.
+
 - A failing log transport no longer kills the bridge. `pino-pretty` runs in a
   worker thread through `thread-stream`; when that worker exits the stream emits
   `error`, and with no listener Node treats it as unhandled and ends the process.
@@ -122,6 +47,7 @@ that survive a restart, and current versions of every dependency.
   once and a 24-chapter generation stalled. The transport is now built explicitly
   so an error listener can be attached, and a logging failure costs pretty
   printing rather than the service.
+
 - The session pool no longer hands out a standby tab that was closed while it
   sat pooled. A pooled session waits unlocked and unwatched, so its tab can be
   closed underneath it by the GC sweep, by TabJanitor's cap or by a browser
@@ -313,7 +239,6 @@ image attachments, a tab janitor, per-lane cooldowns, and a docs and code tidy-u
 - **DeepSeek**: Supports Fast / Expert (DeepThink R1) mode toggle audit step
 - **Gemini**: Supports Pro / Thinking / Fast model dropdown audit step
 
-[Unreleased]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.1.0...HEAD
-[2.1.0]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.0.0...v2.1.0
+[Unreleased]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.0.0...HEAD
 [2.0.0]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/jeffrey-nz/browser-ai-bridge/releases/tag/v1.0.0

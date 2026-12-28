@@ -1,5 +1,6 @@
 import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import { cleanAiResponse } from "#ai/shared/markdownCleaner.js";
+import { readCodeBlockSource } from "./codeText.js";
 
 export async function extractGeminiResponse(page) {
   const snackbar = page.locator(GEMINI_SNACKBAR).last();
@@ -35,9 +36,17 @@ export async function extractGeminiResponse(page) {
     )
     .first();
 
-  const text = (await codeBlock.isVisible({ timeout: 1000 }))
-    ? await codeBlock.innerText()
-    : await lastResponse.innerText({ timeout: 2000 }).catch(() => "");
+  let text = "";
+  if (await codeBlock.isVisible({ timeout: 1000 })) {
+    //   Its source, not the JSON tree Gemini draws over it (codeText.js).
+    const block = lastResponse.locator("code-block").first();
+    if (await block.count().catch(() => 0)) {
+      text = await block.evaluate(readCodeBlockSource).catch(() => "");
+    }
+    if (!text) text = await codeBlock.innerText();
+  } else {
+    text = await lastResponse.innerText({ timeout: 2000 }).catch(() => "");
+  }
 
   const cleaned = cleanAiResponse(text);
 
