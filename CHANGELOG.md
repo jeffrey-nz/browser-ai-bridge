@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-29
+
+Fixes only: wrong or lost replies from ChatGPT and Gemini, and two checks that
+misread a page or a usage limit.
+
 ### Fixed
 
 - The sign-in check no longer reads Duck.ai as unreadable. The page keeps a
@@ -330,7 +335,8 @@ image attachments, a tab janitor, per-lane cooldowns, and a docs and code tidy-u
 - **DeepSeek**: Supports Fast / Expert (DeepThink R1) mode toggle audit step
 - **Gemini**: Supports Pro / Thinking / Fast model dropdown audit step
 
-[Unreleased]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/jeffrey-nz/browser-ai-bridge/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/jeffrey-nz/browser-ai-bridge/releases/tag/v1.0.0
