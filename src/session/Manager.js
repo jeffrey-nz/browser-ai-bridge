@@ -12,6 +12,7 @@ import {
   recordUnexpectedPageClose,
   recordFreshSessionCreated,
 } from "./collapseDetector.js";
+import { noteSessionCreated } from "./creationHealth.js";
 
 // Per-provider lock: prevents two concurrent createSession() calls from
 // both doing a cold boot and opening duplicate tabs for the same provider.
@@ -87,8 +88,16 @@ const SESSION_TTL_MS = Number(process.env.SESSION_TTL_MS) || 15 * 60 * 1000;
 // out a real 5-minute GC tick is possible but needlessly slow to verify.
 const GC_INTERVAL_MS = Number(process.env.GC_INTERVAL_MS) || 5 * 60 * 1000;
 
+//[[ A CREATION THAT NEVER ENDS KEPT ITS PLACE IN THE QUEUE FOR EVER. The gate below lets one
+//   creation per provider run at a time, and a tab that Chrome never finishes opening never
+//   settles, so each later request for that provider waited behind it and timed out. The route
+//   answers its caller at 90 s but cannot free the gate. Longer than the longest honest case:
+//   the wait for a free session, then a cold boot with its retry. ]]
+const CREATION_DEADLINE_MS = CAPACITY_WAIT_MS + 180_000;
+
 export class SessionManager {
   constructor() {
+    this.creationDeadlineMs = CREATION_DEADLINE_MS;
     this.registry = new SessionRegistry();
     // The standby pool opens real tabs and must stay inside the same
     // per-provider ceiling; it cannot import the registry without a cycle.
@@ -137,8 +146,37 @@ export class SessionManager {
     // The cap is only a cap if counting and creating cannot interleave.
     return withProviderGate(providerId, () => {
       refuseWhileHeld(providerId, mode);
-      return this._createSessionLocked(providerId, mode);
+      return this._createWithDeadline(providerId, mode);
     });
+  }
+
+  async _createWithDeadline(providerId, mode) {
+    const creation = this._createSessionLocked(providerId, mode);
+    let timer;
+    let expired = false;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        expired = true;
+        reject(
+          new Error(
+            `${providerId}: gave up opening a session after ${Math.round(this.creationDeadlineMs / 1000)}s`,
+          ),
+        );
+      }, this.creationDeadlineMs);
+    });
+    try {
+      return await Promise.race([creation, deadline]);
+    } catch (err) {
+      if (expired) {
+        logger.error(`[SessionManager] ${err.message}`);
+        _creatingLocks.delete(providerId);
+        // If the tab does open later, nobody is waiting for it.
+        creation.then((id) => this.closeSession(id)).catch(() => {});
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async _createSessionLocked(providerId, mode = null) {
@@ -326,6 +364,7 @@ export class SessionManager {
     // working sessions from the pool. startNewChat() above just proved this
     // session's page is alive and drivable, cold-booted or not.
     recordFreshSessionCreated();
+    noteSessionCreated();
 
     this.registry.add(session.id, {
       ...session,

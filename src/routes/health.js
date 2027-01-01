@@ -11,6 +11,7 @@ import { PROVIDER_CONFIG } from "../config/providers.js";
 import { getDevServerCount } from "./devserver.js";
 import { logger } from "#utils/logger.js";
 import { isLongRunning, LONG_RUNNING_THRESHOLD_MS } from "../stalls.js";
+import { creationHealth } from "../session/creationHealth.js";
 import { getLastUnexpectedPageCloseAt } from "../session/collapseDetector.js";
 
 const router = express.Router();
@@ -191,6 +192,8 @@ router.get("/", (_req, res) => {
         const ms = getLastUnexpectedPageCloseAt();
         return ms === null ? null : new Date(ms).toISOString();
       })(),
+      // `wedged` means no session can be opened for any provider: restart the process.
+      sessionCreation: creationHealth(),
       devServers: getDevServerCount(),
       providers,
       mem: {

@@ -3,6 +3,7 @@ import { sessionManager } from "../session/index.js";
 import { PROVIDER_CONFIG } from "../config/providers.js";
 import { resolveStall, sendActiveControl, getSessionState } from "../stalls.js";
 import { logger } from "#utils/logger.js";
+import { noteCreationTimeout } from "../session/creationHealth.js";
 import { capturePageContext } from "../heal/index.js";
 import { sendSuccess, sendError } from "../middleware/respond.js";
 
@@ -55,6 +56,7 @@ router.post("/", async (req, res, next) => {
       sessionId = await Promise.race([sessionPromise, timeoutPromise]);
     } catch (raceErr) {
       if (timedOut) {
+        noteCreationTimeout(provider);
         // Clean up the tab if it eventually finishes loading
         sessionPromise
           .then((id) => sessionManager.closeSession(id))

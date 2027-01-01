@@ -100,6 +100,12 @@ state, so it is cheap to poll.
   "longRunningThresholdMs": 120000,
   "attachedPages": 2,
   "lastUnexpectedPageCloseAt": null,
+  "sessionCreation": {
+    "timeoutsInARow": 0,
+    "providers": [],
+    "since": null,
+    "wedged": false
+  },
   "devServers": 0,
   "providers": {
     "gemini": {
@@ -129,6 +135,7 @@ state, so it is cheap to poll.
 | `longRunningSessions`       | Sessions mid-turn for longer than `longRunningThresholdMs` (default 120000, `LONG_RUNNING_THRESHOLD_MS`). The "is anything stuck?" signal for unattended callers.                                                                                                                           |
 | `attachedPages`             | Registered sessions whose browser page is still open. Far below `sessions` means pages died under the bridge. Only informative until dead sessions are garbage-collected (`GC_INTERVAL_MS`, 5 min).                                                                                         |
 | `lastUnexpectedPageCloseAt` | ISO timestamp of the last time a registered session's page was found closed without the bridge closing it, else `null`. Unlike `attachedPages`, it survives the dead session being pruned, and resets when any session is next created successfully (pool hit or cold boot).                |
+| `sessionCreation` | How opening sessions is going: timeouts in a row since one last opened, for which providers, and since when. `wedged` is `true` after 4 in a row across 2 or more providers, which means nothing can be opened although `status` is `ready`: restart the bridge. |
 | `providers.<id>.cooldown`   | `true` while that provider's default lane is on cooldown (`cooldownSeconds` remaining), `false` when clear. `null` means the provider has no cooldown writer at all (see `WRITABLE_PROVIDERS` in `src/session/CooldownManager.js`); today every provider has one. Mode lanes aren't listed here — see [`GET /api/providers/cooldowns`](#provider-cooldowns). |
 | `providers.<id>.cooldownReason` | Why, when known: the provider's own notice, `no span stated; limit #2, …`, or `3 unusable answers in a row (…) — bench #1`. `null` when clear. |
 | `providers.<id>.limitStreak` | Rate limits met with no stated span since the lane last answered; the next one holds it off for 5 × 2^streak minutes (cap 60). |

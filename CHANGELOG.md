@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/api/ping` reports `sessionCreation`, with `wedged: true` when no session can be
+  opened for any provider. A bridge in that state used to answer `ready`.
+
+### Fixed
+
+- A session whose tab never finished opening held its provider's queue for ever, so
+  every later request for that provider timed out until a restart. It now gives up
+  after five minutes, and a tab that opens later is closed.
+
 ## [2.1.1] - 2026-12-29
 
 Fixes only: wrong or lost replies from ChatGPT and Gemini, and two checks that

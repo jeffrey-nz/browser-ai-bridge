@@ -29,9 +29,11 @@ export async function getBrowserContext() {
       //   Measured on 2026-09-22: 6 hard resets in a single bridge session during
       //   a long generation run, each one losing the turn that was in flight.
       //
-      //   `browser.version()` is the real liveness question — it is answered by
-      //   the CDP endpoint itself and does not depend on any page's JS thread, so
-      //   it alone decides whether to reset. The page probe is still useful as a
+      //   `browser.version()` was meant to be the real liveness question, but
+      //   Playwright answers it from a value stored at connect time, so it never
+      //   fails: a Chrome that has stopped opening tabs passes here. What catches
+      //   that is `sessionCreation.wedged` in /api/ping (session/creationHealth.js),
+      //   which reports rather than killing Chrome. The page probe is still useful as a
       //   signal, so it is kept, but on its own short budget and with its own
       //   result: a page that will not answer is reported as a stuck PAGE, which
       //   the tab janitor can act on, and never as a dead browser. ]]
