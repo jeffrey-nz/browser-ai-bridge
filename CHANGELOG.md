@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   named by `CDP_URL` is now never killed: if it stops answering, the bridge reports
   its PID and leaves it running. Without `CDP_URL`, only the process listening on the
   port is killed, not its clients.
+- Starting on a port an old bridge still held also killed every program connected to
+  that bridge. Only the old bridge is stopped now.
 
 ## [2.1.1] - 2026-12-29
 

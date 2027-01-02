@@ -31,6 +31,7 @@ import { eventBus } from "#web/eventBus.js";
 import { globalErrorHandler } from "./middleware/errorHandler.js";
 import { localOnly } from "./middleware/localOnly.js";
 import { logger } from "#utils/logger.js";
+import { portListeners } from "./browser/launcher/killer.js";
 
 export const app = express();
 
@@ -146,12 +147,8 @@ export function startServer(initialPort) {
             .map((s) => s.trim())
             .filter(Boolean);
         } else {
-          const lsofOut = execSync(
-            `lsof -ti :${initialPort} 2>/dev/null || true`,
-          )
-            .toString()
-            .trim();
-          pids = lsofOut.split("\n").filter(Boolean);
+          // Only what listens: a program merely connected to the old server is not ours to kill.
+          pids = portListeners(initialPort);
         }
         if (pids.length === 0) {
           // No owning process found (port may be in kernel cleanup / TIME_WAIT).
