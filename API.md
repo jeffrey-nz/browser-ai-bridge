@@ -768,7 +768,8 @@ comments document the full body and response.
 ## Notes
 
 - The bridge launches Chrome itself, or attaches to one already listening at
-  `CDP_URL` (port `CDP_PORT`, default 9222).
+  `CDP_URL` (port `CDP_PORT`, default 9222). With `CDP_URL` set, a browser on that
+  port is never killed, even when it stops answering: restart it yourself.
 - Sessions are real browser tabs. The tab janitor caps them at
   `MAX_TABS_PER_PROVIDER` (default 3) and closes abandoned ones; see
   `GET /api/tabs`.

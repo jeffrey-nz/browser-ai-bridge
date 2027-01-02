@@ -61,7 +61,12 @@ export async function autoLaunchChrome() {
   }
 
   // We only kill at the very start of a fresh launch request
-  await killBrowserProcess();
+  const left = await killBrowserProcess();
+  // Starting a second Chrome here would delete a live profile's locks and lose the port.
+  if (left.length)
+    throw new Error(
+      `CDP port ${port} is held by PID ${left.join(", ")}, which does not answer. CDP_URL is set, so it was left running: restart that browser, or unset CDP_URL to let the bridge manage its own.`,
+    );
   cleanupUserDataDir(userDataDir);
 
   const command = findChromeExecutable();

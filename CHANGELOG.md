@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A session whose tab never finished opening held its provider's queue for ever, so
   every later request for that provider timed out until a restart. It now gives up
   after five minutes, and a tab that opens later is closed.
+- A bridge attached to a shared Chrome could kill it when a busy machine made it miss
+  a probe, along with every program connected to it, the bridge included. A browser
+  named by `CDP_URL` is now never killed: if it stops answering, the bridge reports
+  its PID and leaves it running. Without `CDP_URL`, only the process listening on the
+  port is killed, not its clients.
 
 ## [2.1.1] - 2026-12-29
 
